@@ -1244,10 +1244,11 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "display",
                 DisplayName = "显示图像",
-                Description = "每个画布上的「显示图像」节点独占一个预览窗口（标题含短 Guid）；同一节点多次运行会刷新该窗口。可同时接多路 Points（Points、Points2…，接满最后一个自动再加一口，最多 8 路，每路一种颜色）。也可接 PointsList（多条点列；可接「循环收集」PointsList / List、flow_loop 的 PointsList）。可不接图像、只接点列：按数据范围自适应画布并绘制 X/Y 标尺（Y 向上）。可选 Xld：叠加 HALCON XLD 折线（橘色）。可选 BarIds 与参数「点列折线」控制折线：默认 auto 仅在条号不全相同时分段；焊头/整段轨迹选 single。有 BarIds 时在各条几何中心画条号。多路 Points 始终各自成段、互不连线。右键连线看图仍共用快捷预览窗口。",
+                Description = "每个画布上的「显示图像」节点独占一个预览窗口（标题含短 Guid）；同一节点多次运行会刷新该窗口。可同时接多路 Points（Points、Points2…，接满最后一个自动再加一口，最多 8 路，每路一种颜色）。也可接 PointsList（多条点列；可接「循环收集」PointsList / List、flow_loop 的 PointsList）。可不接图像、只接点列：按数据范围自适应画布并绘制 X/Y 标尺（Y 向上）。可选 Xld：叠加 HALCON XLD 折线（橘色）。可选 BarIds 与参数「点列折线」控制折线：默认 auto 仅在条号不全相同时分段；焊头/整段轨迹选 single。有 BarIds 时在各条几何中心画条号。多路 Points 始终各自成段、互不连线。右键连线看图仍共用快捷预览窗口。产线循环内可设 enabled=false 跳过预览以加速。",
                 Category = "可视化",
                 Params =
                 {
+                    new OperatorParam { Name = "enabled", DisplayName = "启用预览", DefaultValue = "true", Description = "false 时跳过 ToBitmap/开窗（节点仍算成功）；与节点级 enable/disable 不同，不会中止流程。循环内建议 false，汇总显示保留 true" },
                     new OperatorParam { Name = "pointPortCount", DisplayName = "点列端口数", DefaultValue = "2", Description = "Points 输入口数量（Points、Points2…）。接满最后一个后自动再加一个，最多 8。每路点列用不同颜色叠加" },
                     new OperatorParam { Name = "strokeWidth", DisplayName = "线宽", DefaultValue = "0.1", Description = "折线/XLD 笔画宽度（图像像素），与「HALCON 显示形状匹配结果」相同。现用 0.1" },
                     new OperatorParam { Name = "dotRadius", DisplayName = "点位半径", DefaultValue = "0", Description = "叠加点位圆半径（图像像素）。0 或不小于 0.5 才画点；0.1 等小于 0.5 的值不画点（仅细线，与形状匹配一致）" },
@@ -4483,10 +4484,11 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "halcon_display_shape_match",
                 DisplayName = "HALCON 显示形状匹配结果",
-                Description = "叠加 FindShapeModel/FindScaledShapeModel 模板轮廓、十字与得分。可选接 Scale 显示缩放轮廓；可选接 ConsensusPickIndices（与 Row/Column 同源，一般为 Find 输出）仅显示格点筛选保留的匹配。",
+                Description = "叠加 FindShapeModel/FindScaledShapeModel 模板轮廓、十字与得分。可选接 Scale 显示缩放轮廓；可选接 ConsensusPickIndices（与 Row/Column 同源，一般为 Find 输出）仅显示格点筛选保留的匹配。产线可设 enabled=false 跳过预览。",
                 Category = "HALCON",
                 Params =
                 {
+                    new OperatorParam { Name = "enabled", DisplayName = "启用预览", DefaultValue = "true", Description = "false 时跳过开窗叠加（仍透传 In→Out）；不中止流程" },
                     new OperatorParam { Name = "contourLevel", DisplayName = "ContourLevel", DefaultValue = "1", Description = "GetShapeModelContours 金字塔层" },
                     new OperatorParam { Name = "crossHalf", DisplayName = "十字半长(px)", DefaultValue = "14", Description = "匹配中心十字线半长" },
                     new OperatorParam { Name = "strokeWidth", DisplayName = "线宽", DefaultValue = "2.5", Description = "轮廓与十字笔画宽度" },

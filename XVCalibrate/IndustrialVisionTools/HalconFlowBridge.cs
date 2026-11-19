@@ -133,7 +133,77 @@ namespace CalibOperatorCLI_Example
             if (ho == null)
                 throw new InvalidOperationException("HALCON: 输出图像无效");
 
-            // 经临时文件导出再加载，避免 GetImagePointer1 在 HalconDotNet 下的 Tuple/指针互操作异常
+            // 优先内存直拷（避免每帧 WriteImage→临时 BMP→LoadImage）；指针路径失败时回退临时文件。
+            try
+            {
+                if (TryToCalibGrayFromPointer(ho, out CalibImage? fast) && fast != null)
+                    return fast;
+            }
+            catch
+            {
+                // fall through to temp-file path
+            }
+
+            return ToCalibGrayViaTempBmp(ho);
+        }
+
+        /// <summary>
+        /// 使用 <see cref="HImage.GetImagePointer1(out string, out int, out int)"/> 的 IntPtr 重载，
+        /// 避免 HTuple/IntPtr 混用触发的 Illegal operation on Tuple。不释放调用方的 <paramref name="ho"/>。
+        /// </summary>
+        private static bool TryToCalibGrayFromPointer(HObject ho, out CalibImage? result)
+        {
+            result = null;
+            if (ho == null || !ho.IsInitialized())
+                return false;
+
+            HOperatorSet.CountChannels(ho, out HTuple cn);
+            int nch = TupleFirstInt(cn);
+            HObject grayHo;
+            if (nch <= 1)
+                HOperatorSet.CopyImage(ho, out grayHo);
+            else if (nch == 3)
+                HOperatorSet.Rgb1ToGray(ho, out grayHo);
+            else
+                return false;
+
+            try
+            {
+                using var himg = new HImage(grayHo);
+                // HImage 与 grayHo 共享/接管对象；此后只经 himg 访问，并在 using 结束时释放。
+                grayHo = null!;
+                if (!himg.IsInitialized())
+                    return false;
+
+                IntPtr ptr = himg.GetImagePointer1(out string type, out int width, out int height);
+                if (ptr == IntPtr.Zero || width <= 0 || height <= 0)
+                    return false;
+                if (!string.Equals(type, "byte", StringComparison.OrdinalIgnoreCase))
+                    return false;
+
+                int nPix = checked(width * height);
+                var buf = new byte[nPix];
+                Marshal.Copy(ptr, buf, 0, nPix);
+                var dst = new CalibImage(width, height, 1);
+                var dn = dst.GetNativeStruct();
+                if (dn.data == IntPtr.Zero)
+                {
+                    dst.Dispose();
+                    return false;
+                }
+
+                Marshal.Copy(buf, 0, dn.data, nPix);
+                result = dst;
+                return true;
+            }
+            finally
+            {
+                grayHo?.Dispose();
+            }
+        }
+
+        private static CalibImage ToCalibGrayViaTempBmp(HObject ho)
+        {
             string tmp = Path.Combine(Path.GetTempPath(), "halcon_flow_gray_" + Guid.NewGuid().ToString("N") + ".bmp");
             try
             {

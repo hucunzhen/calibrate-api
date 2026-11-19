@@ -115,10 +115,10 @@ namespace CalibOperatorCLI_Example
                 string ts = DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss.fff");
                 _writer.WriteLine($"[{ts}] [{level}] {message}");
                 _lineCount++;
-                // 关键节点进出：同步写 marker，崩溃后可读最后一行意图
+                // last_run.txt：仅在会话边界 / CRASH 时同步，避免每个 [ENTER] 都 File.WriteAllText。
+                // 节点级 [ENTER] 已写入 run_*.log（StreamWriter AutoFlush），崩溃后仍可从该文件定位。
                 if (_lastMarkerPath != null
                     && (level.Equals("CRASH", StringComparison.OrdinalIgnoreCase)
-                        || message.Contains("[ENTER]", StringComparison.Ordinal)
                         || message.Contains("==========", StringComparison.Ordinal)))
                 {
                     try

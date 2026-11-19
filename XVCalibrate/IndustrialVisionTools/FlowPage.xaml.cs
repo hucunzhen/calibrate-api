@@ -1059,9 +1059,9 @@ namespace CalibOperatorCLI_Example
         {
             ThrowIfExecutionCancelled();
             string scope = string.IsNullOrEmpty(timingScope) ? "" : $"[{timingScope}] ";
-            // 崩溃前最后一条落盘记录：进入算子（比 Timing 更早，便于定位 native/硬崩）
+            // 崩溃前最后一条落盘记录：进入算子（比 Timing 更早，便于定位 native/硬崩）。
+            // 不在此处 Flush：每节点同步刷盘会拖慢 Mask/循环；失败与跑完再 Flush。
             AppendLog($"{scope}[ENTER] {node.Def.TypeId} ({node.Def.DisplayName}) id={node.Id}");
-            AppRunLog.Flush();
             var sw = Stopwatch.StartNew();
             try
             {
@@ -7286,10 +7286,19 @@ namespace CalibOperatorCLI_Example
                     var perRoundNodes = postNodes.Where(n => !postLoopDeferred.Contains(n)).ToList();
 
                     EnterFlowLoopSinkAccumulate();
+                    bool compositeReduceSrcReuse = false;
                     try
                     {
                         ResetFlowSinkAccumulators(perRoundNodes);
-
+#if HALCON_ENABLED
+                        if (batch.SourceImage != null)
+                        {
+                            HalconComputeRunner.Run(
+                                () => HalconFlowBridge.BeginReduceDomainSourceReuse(batch.SourceImage),
+                                HalconThreadPolicy.Geometry);
+                            compositeReduceSrcReuse = true;
+                        }
+#endif
                         // 循环展开
                         for (int mi = 0; mi < batch.Count; mi++)
                         {
@@ -7323,6 +7332,21 @@ namespace CalibOperatorCLI_Example
                     }
                     finally
                     {
+#if HALCON_ENABLED
+                        if (compositeReduceSrcReuse)
+                        {
+                            try
+                            {
+                                HalconComputeRunner.Run(
+                                    () => HalconFlowBridge.EndReduceDomainSourceReuse(),
+                                    HalconThreadPolicy.Geometry);
+                            }
+                            catch
+                            {
+                                // ignored
+                            }
+                        }
+#endif
                         ExitFlowLoopSinkAccumulate();
                     }
 
@@ -8364,10 +8388,20 @@ namespace CalibOperatorCLI_Example
                 AppendLog($"Mask循环延后执行: {postLoopDeferred.Count} 个节点（如轨迹收集之后接简化）");
 
             EnterFlowLoopSinkAccumulate();
+            bool maskReduceSrcReuse = false;
             try
             {
                 ResetFlowSinkAccumulators(perRoundNodes);
-
+#if HALCON_ENABLED
+                if (batch.SourceImage != null)
+                {
+                    await HalconComputeRunner.RunAsync(
+                        () => HalconFlowBridge.BeginReduceDomainSourceReuse(batch.SourceImage),
+                        HalconThreadPolicy.Geometry,
+                        _runCts?.Token ?? System.Threading.CancellationToken.None);
+                    maskReduceSrcReuse = true;
+                }
+#endif
                 for (int mi = 0; mi < batch.Count; mi++)
                 {
                     ThrowIfExecutionCancelled();
@@ -8410,6 +8444,22 @@ namespace CalibOperatorCLI_Example
             }
             finally
             {
+#if HALCON_ENABLED
+                if (maskReduceSrcReuse)
+                {
+                    try
+                    {
+                        await HalconComputeRunner.RunAsync(
+                            () => HalconFlowBridge.EndReduceDomainSourceReuse(),
+                            HalconThreadPolicy.Geometry,
+                            System.Threading.CancellationToken.None);
+                    }
+                    catch
+                    {
+                        // ignored
+                    }
+                }
+#endif
                 ExitFlowLoopSinkAccumulate();
             }
 
@@ -13295,6 +13345,12 @@ namespace CalibOperatorCLI_Example
                     case "display":
                     {
                         // 显示图像到预览窗口：可选背景图 Img，Image 作为前景层，Points/PointsList 透明叠加；Xld 单独叠加折线
+                        if (!TryParseBoolConfig(node.Params.GetValueOrDefault("enabled"), true))
+                        {
+                            node.ResultSummary = "已跳过预览 (enabled=false)";
+                            break;
+                        }
+
                         var foregroundImg = (inputs.TryGetValue("Image", out var fgObj) ? fgObj : null) as CalibImage;
                         var backgroundImg = (inputs.TryGetValue("Img", out var bgObj) ? bgObj : null) as CalibImage;
                         var pointInputs = CollectDisplayPointInputs(inputs);
@@ -14912,10 +14968,15 @@ namespace CalibOperatorCLI_Example
                         if (inputs["Mask"] is not CalibImage maskImg)
                             throw new InvalidOperationException("HALCON Mask域内图: 缺少单张 Mask");
 
-                        HalconFlowBridge.ReduceDomainByMask(srcImg, maskImg, out CalibImage domainOut, out CalibImage maskCrop);
+                        bool computeMaskCrop = ShouldEmitCalibrationOutput(node, "MaskCrop", compositeInnerFlowBaseDir);
+                        HalconFlowBridge.ReduceDomainByMask(
+                            srcImg, maskImg, out CalibImage domainOut, out CalibImage maskCrop, computeMaskCrop);
                         node.Outputs["Out"] = domainOut;
-                        node.Outputs["MaskCrop"] = maskCrop;
-                        node.ResultSummary = $"reduce_domain {domainOut.Width}×{domainOut.Height}；Mask区域 {maskCrop.Width}×{maskCrop.Height}";
+                        if (computeMaskCrop)
+                            node.Outputs["MaskCrop"] = maskCrop;
+                        node.ResultSummary = computeMaskCrop
+                            ? $"reduce_domain {domainOut.Width}×{domainOut.Height}；Mask区域 {maskCrop.Width}×{maskCrop.Height}"
+                            : $"reduce_domain {domainOut.Width}×{domainOut.Height}";
                         break;
 #else
                         throw new InvalidOperationException("HALCON Mask域内图: 需要 HALCON 支持编译");
@@ -16138,6 +16199,13 @@ namespace CalibOperatorCLI_Example
                         var matchImg = inputs["In"] as CalibImage;
                         if (matchImg == null)
                             throw new InvalidOperationException("HALCON 显示形状匹配: 缺少 In");
+                        if (!TryParseBoolConfig(node.Params.GetValueOrDefault("enabled"), true))
+                        {
+                            node.Outputs["Out"] = matchImg;
+                            node.ResultSummary = "已跳过预览 (enabled=false)";
+                            break;
+                        }
+
                         if (!inputs.TryGetValue("ModelId", out var midObj))
                             throw new InvalidOperationException("HALCON 显示形状匹配: 缺少 ModelId");
                         long modelId = Convert.ToInt64(midObj);
@@ -17977,6 +18045,7 @@ namespace CalibOperatorCLI_Example
                 EndStandaloneDebugRunScope();
                 _isRunInProgress = false;
                 if (StopRunButton != null) StopRunButton.IsEnabled = false;
+                AppRunLog.Flush();
             }
         }
 

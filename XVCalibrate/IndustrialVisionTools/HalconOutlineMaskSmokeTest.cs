@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Threading;
 using System.Threading.Tasks;
 using CalibOperatorPInvoke;
@@ -28,12 +29,98 @@ namespace CalibOperatorCLI_Example
 
             int fails = 0;
             fails += CheckNestedRunnerNoDeadlock();
+            fails += CheckToCalibGrayReducePerf();
             fails += CheckOutlineMaskThenCoarse(repoRoot);
             return fails > 0 ? 1 : 0;
 #endif
         }
 
 #if HALCON_ENABLED
+        /// <summary>无外部模型：验证 ToCalibGray 内存路径 + Mask 循环源图复用后的 reduce_domain 耗时。</summary>
+        private static int CheckToCalibGrayReducePerf()
+        {
+            Console.WriteLine("--- ToCalibGray / reduce_domain perf ---");
+            const int w = 2048, h = 1536;
+            using var src = CreateFilledGray(w, h, 40);
+            using var mask = CreateRectMask(w, h, w / 4, h / 4, w / 2, h / 2);
+
+            try
+            {
+                var (avgMs, maxMs, ok) = HalconComputeRunner.Run(
+                    () =>
+                    {
+                        HalconFlowBridge.BeginReduceDomainSourceReuse(src);
+                        try
+                        {
+                            // warmup
+                            using (HalconFlowBridge.ReduceDomainByMask(src, mask)) { }
+
+                            double sum = 0;
+                            double max = 0;
+                            const int n = 8;
+                            for (int i = 0; i < n; i++)
+                            {
+                                var sw = Stopwatch.StartNew();
+                                using var domain = HalconFlowBridge.ReduceDomainByMask(src, mask);
+                                sw.Stop();
+                                double ms = sw.Elapsed.TotalMilliseconds;
+                                sum += ms;
+                                if (ms > max) max = ms;
+                                if (domain.Width != w || domain.Height != h)
+                                    return (sum / n, max, false);
+                            }
+
+                            return (sum / n, max, true);
+                        }
+                        finally
+                        {
+                            HalconFlowBridge.EndReduceDomainSourceReuse();
+                        }
+                    },
+                    HalconThreadPolicy.Geometry);
+
+                Console.WriteLine($"  reduce_domain {w}x{h} avg={avgMs:F1}ms max={maxMs:F1}ms");
+                int fails = 0;
+                fails += Check("域内图尺寸保持全图", () => ok);
+                // 旧路径约 150ms+/次；内存路径目标远低于 80ms（弱机也留余量）
+                fails += Check($"reduce_domain 平均 < 80ms (实际 {avgMs:F1})", () => avgMs < 80.0);
+                return fails;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"  FAIL: reduce_domain perf 异常: {ex.Message}");
+                return 1;
+            }
+        }
+
+        private static CalibImage CreateFilledGray(int w, int h, byte value)
+        {
+            var img = new CalibImage(w, h, 1);
+            var n = img.GetNativeStruct();
+            int nPix = w * h;
+            var buf = new byte[nPix];
+            Array.Fill(buf, value);
+            Marshal.Copy(buf, 0, n.data, nPix);
+            return img;
+        }
+
+        private static CalibImage CreateRectMask(int w, int h, int x0, int y0, int rw, int rh)
+        {
+            var mask = new CalibImage(w, h, 1);
+            var n = mask.GetNativeStruct();
+            int nPix = w * h;
+            var buf = new byte[nPix];
+            for (int y = y0; y < y0 + rh && y < h; y++)
+            {
+                int row = y * w;
+                for (int x = x0; x < x0 + rw && x < w; x++)
+                    buf[row + x] = 255;
+            }
+
+            Marshal.Copy(buf, 0, n.data, nPix);
+            return mask;
+        }
+
         private static int CheckNestedRunnerNoDeadlock()
         {
             Console.WriteLine("--- nested HalconComputeRunner.Run (deadlock regression) ---");
@@ -109,7 +196,11 @@ namespace CalibOperatorCLI_Example
                         if (batch.Count == 0)
                             return (0, 0);
 
+                        var swReduce = Stopwatch.StartNew();
                         CalibImage domain = HalconFlowBridge.ReduceDomainByMask(img, batch.Masks[0]);
+                        swReduce.Stop();
+                        Console.WriteLine(
+                            $"  reduce_domain: {domain.Width}x{domain.Height} {swReduce.Elapsed.TotalMilliseconds:F1}ms");
                         double ang = batch.CoarseAngles[0];
                         var (absStart, absExtent) = HalconFlowBridge.ResolveRelativeAngleRangeDeg(ang, -2, 4);
                         var coarse = HalconFlowBridge.CoarseShapeMatch(

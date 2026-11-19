@@ -2471,7 +2471,7 @@ namespace CalibOperatorCLI_Example
         /// <summary>原图 + 单张填充 Mask → reduce_domain 域内图。</summary>
         public static CalibImage ReduceDomainByMask(CalibImage sourceImage, CalibImage maskCalib)
         {
-            ReduceDomainByMask(sourceImage, maskCalib, out CalibImage domainOut, out _);
+            ReduceDomainByMask(sourceImage, maskCalib, out CalibImage domainOut, out _, computeMaskCrop: false);
             return domainOut;
         }
 
@@ -2480,9 +2480,92 @@ namespace CalibOperatorCLI_Example
             CalibImage sourceImage,
             CalibImage maskCalib,
             out CalibImage domainOut,
-            out CalibImage maskCrop)
+            out CalibImage maskCrop,
+            bool computeMaskCrop = true)
         {
-            ReduceDomainCalibWithMask(sourceImage, maskCalib, out domainOut, out maskCrop);
+            ReduceDomainCalibWithMask(sourceImage, maskCalib, out domainOut, out maskCrop, computeMaskCrop);
+        }
+
+        // Mask 循环内复用同一张源图的 HImage，避免每轮 CalibToHObject 全图拷贝。
+        private static CalibImage? _reduceDomainCachedSourceKey;
+        private static HImage? _reduceDomainCachedSourceGray;
+        private static int _reduceDomainSourceReuseDepth;
+
+        /// <summary>
+        /// 在 Mask 循环外层包裹：同 <paramref name="sourceImage"/> 的多次 reduce_domain 复用灰度 HImage。
+        /// 须在 HALCON 门闩线程内 Enter/Exit（Dispose 亦同）。
+        /// </summary>
+        public static void BeginReduceDomainSourceReuse(CalibImage sourceImage)
+        {
+            if (sourceImage == null)
+                throw new ArgumentNullException(nameof(sourceImage));
+            if (_reduceDomainSourceReuseDepth == 0)
+            {
+                ClearReduceDomainSourceCache();
+                _reduceDomainCachedSourceKey = sourceImage;
+            }
+            else if (!ReferenceEquals(_reduceDomainCachedSourceKey, sourceImage))
+            {
+                ClearReduceDomainSourceCache();
+                _reduceDomainCachedSourceKey = sourceImage;
+            }
+
+            _reduceDomainSourceReuseDepth++;
+        }
+
+        public static void EndReduceDomainSourceReuse()
+        {
+            if (_reduceDomainSourceReuseDepth <= 0)
+                return;
+            _reduceDomainSourceReuseDepth--;
+            if (_reduceDomainSourceReuseDepth == 0)
+                ClearReduceDomainSourceCache();
+        }
+
+        private static void ClearReduceDomainSourceCache()
+        {
+            try
+            {
+                _reduceDomainCachedSourceGray?.Dispose();
+            }
+            catch
+            {
+                // ignored
+            }
+
+            _reduceDomainCachedSourceGray = null;
+            _reduceDomainCachedSourceKey = null;
+        }
+
+        private static HImage GetOrCreateReduceDomainSourceGray(CalibImage sourceImage)
+        {
+            if (ReferenceEquals(_reduceDomainCachedSourceKey, sourceImage)
+                && _reduceDomainCachedSourceGray != null
+                && _reduceDomainCachedSourceGray.IsInitialized())
+            {
+                return _reduceDomainCachedSourceGray;
+            }
+
+            HObject ho = CalibToHObject(sourceImage);
+            try
+            {
+                ho = EnsureGray(ho);
+                var hGray = new HImage(ho);
+                ho = null!;
+                if (_reduceDomainSourceReuseDepth > 0 && ReferenceEquals(_reduceDomainCachedSourceKey, sourceImage))
+                {
+                    ClearReduceDomainSourceCache();
+                    _reduceDomainCachedSourceKey = sourceImage;
+                    _reduceDomainCachedSourceGray = hGray;
+                    return hGray;
+                }
+
+                return hGray;
+            }
+            finally
+            {
+                ho?.Dispose();
+            }
         }
 
         /// <summary>
@@ -5496,16 +5579,17 @@ namespace CalibOperatorCLI_Example
         /// <summary>用填充 Mask 对原图 reduce_domain（精匹配内部使用）。</summary>
         public static CalibImage ReduceDomainCalibWithMask(CalibImage sourceImage, CalibImage maskCalib)
         {
-            ReduceDomainCalibWithMask(sourceImage, maskCalib, out CalibImage domainOut, out _);
+            ReduceDomainCalibWithMask(sourceImage, maskCalib, out CalibImage domainOut, out _, computeMaskCrop: false);
             return domainOut;
         }
 
-        /// <summary>reduce_domain 整幅域内图，并 CropDomain 得到仅 Mask 外接矩形。</summary>
+        /// <summary>reduce_domain 整幅域内图；可选 CropDomain 得到仅 Mask 外接矩形。</summary>
         public static void ReduceDomainCalibWithMask(
             CalibImage sourceImage,
             CalibImage maskCalib,
             out CalibImage domainOut,
-            out CalibImage maskCrop)
+            out CalibImage maskCrop,
+            bool computeMaskCrop = true)
         {
             if (sourceImage == null)
                 throw new ArgumentNullException(nameof(sourceImage));
@@ -5515,36 +5599,38 @@ namespace CalibOperatorCLI_Example
             if (!TryRegionFromMaskCalib(maskCalib, out HRegion? region))
                 throw new InvalidOperationException("无法从 Mask 图恢复区域");
 
+            HImage? hGray = null;
+            bool disposeSourceGray = true;
             try
             {
-                HObject ho = CalibToHObject(sourceImage);
+                hGray = GetOrCreateReduceDomainSourceGray(sourceImage);
+                disposeSourceGray = !ReferenceEquals(hGray, _reduceDomainCachedSourceGray);
+                if (!TryReduceDomainImage(hGray, region, out HImage reduced))
+                    throw new InvalidOperationException("reduce_domain 失败");
                 try
                 {
-                    ho = EnsureGray(ho);
-                    using var hGray = new HImage(ho);
-                    ho = null;
-                    if (!TryReduceDomainImage(hGray, region, out HImage reduced))
-                        throw new InvalidOperationException("reduce_domain 失败");
-                    try
+                    domainOut = ToCalibGray(reduced);
+                    if (computeMaskCrop)
                     {
-                        domainOut = ToCalibGray(reduced);
                         maskCrop = TryCropDomainToCalib(reduced, out CalibImage cropped)
                             ? cropped
                             : domainOut;
                     }
-                    finally
+                    else
                     {
-                        reduced.Dispose();
+                        maskCrop = domainOut;
                     }
                 }
                 finally
                 {
-                    ho?.Dispose();
+                    reduced.Dispose();
                 }
             }
             finally
             {
                 region.Dispose();
+                if (disposeSourceGray)
+                    hGray?.Dispose();
             }
         }
 
