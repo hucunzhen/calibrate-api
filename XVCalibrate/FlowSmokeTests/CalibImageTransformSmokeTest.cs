@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using CalibOperatorCLI_Example;
 using CalibOperatorPInvoke;
@@ -14,7 +15,30 @@ namespace FlowSmokeTests
             fails += CheckRotate180IsNotVerticalFlipOnly();
             fails += CheckRotate90SizeAndCorner();
             fails += CheckRotate270SizeAndCorner();
+            fails += CheckRotateArbitraryPerf();
             return fails;
+        }
+
+        /// <summary>任意角走 GDI 路径；优化后大图 10° 应明显快于原先 ~500ms。</summary>
+        private static int CheckRotateArbitraryPerf()
+        {
+            const int w = 2048, h = 1536;
+            using var src = CreateGray(w, h);
+            using (CalibImageTransform.Rotate(src, 10, expandCanvas: false)) { } // warmup
+            var sw = Stopwatch.StartNew();
+            using var rotated = CalibImageTransform.Rotate(src, 10, expandCanvas: false);
+            sw.Stop();
+            double ms = sw.Elapsed.TotalMilliseconds;
+            Console.WriteLine($"  rotate 10° {w}x{h} → {rotated.Width}x{rotated.Height} {ms:F1}ms");
+            // 旧 GDI HighQuality 路径约 500ms；内存双线性约 100–150ms（机器负载波动）
+            if (ms > 200.0)
+            {
+                Console.Error.WriteLine($"  FAIL rotate 10° too slow: {ms:F1}ms (expect <200)");
+                return 1;
+            }
+
+            Console.WriteLine("  OK rotate 10° perf");
+            return 0;
         }
 
         /// <summary>4×3 非对称角点：180° 须同时交换左右与上下；仅上下翻转时左下角不会到右上角。</summary>

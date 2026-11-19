@@ -202,6 +202,10 @@ namespace CalibOperatorCLI_Example
         private static CalibImage RotateArbitrary(CalibImage src, double angleCwDeg, bool expandCanvas)
         {
             int channels = src.GetNativeStruct().channels;
+            // 灰度：内存双线性，避免 ToBitmap + GDI HighQuality 路径（大图可省数百毫秒）
+            if (channels == 1)
+                return RotateArbitraryGrayBilinear(src, angleCwDeg, expandCanvas);
+
             using Bitmap? srcBmpRaw = src.ToBitmap();
             if (srcBmpRaw == null)
                 throw new InvalidOperationException("旋转: 无法转换为位图");
@@ -230,19 +234,93 @@ namespace CalibOperatorCLI_Example
             using (var g = Graphics.FromImage(dstRgb))
             {
                 g.Clear(Color.Black);
-                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
-                g.PixelOffsetMode = PixelOffsetMode.HighQuality;
+                g.InterpolationMode = InterpolationMode.Bilinear;
+                g.PixelOffsetMode = PixelOffsetMode.Half;
                 g.SmoothingMode = SmoothingMode.None;
+                g.CompositingQuality = CompositingQuality.HighSpeed;
                 g.TranslateTransform(dstW / 2f, dstH / 2f);
                 g.RotateTransform((float)angleCwDeg);
                 g.TranslateTransform(-srcW / 2f, -srcH / 2f);
                 g.DrawImage(srcBmp, 0, 0, srcW, srcH);
             }
 
-            if (channels == 1)
-                return FromBitmapGray(RgbBitmapToGray8(dstRgb));
-
             return FromBitmapBgr(dstRgb);
+        }
+
+        /// <summary>顺时针角度；以图像中心为旋转中心；画布外填 0。</summary>
+        private static CalibImage RotateArbitraryGrayBilinear(CalibImage src, double angleCwDeg, bool expandCanvas)
+        {
+            var n = src.GetNativeStruct();
+            int srcW = n.width, srcH = n.height;
+            if (n.data == IntPtr.Zero || srcW <= 0 || srcH <= 0)
+                throw new InvalidOperationException("旋转: 图像无有效数据");
+
+            double rad = angleCwDeg * Math.PI / 180.0;
+            double cos = Math.Cos(rad);
+            double sin = Math.Sin(rad);
+            int dstW, dstH;
+            if (expandCanvas)
+            {
+                double absCos = Math.Abs(cos);
+                double absSin = Math.Abs(sin);
+                dstW = Math.Max(1, (int)Math.Ceiling(srcW * absCos + srcH * absSin));
+                dstH = Math.Max(1, (int)Math.Ceiling(srcW * absSin + srcH * absCos));
+            }
+            else
+            {
+                dstW = srcW;
+                dstH = srcH;
+            }
+
+            var srcBuf = new byte[srcW * srcH];
+            Marshal.Copy(n.data, srcBuf, 0, srcBuf.Length);
+            var dstBuf = new byte[dstW * dstH];
+
+            // 逆映射：dst 中心坐标系 → 顺时针旋转的逆（逆时针）→ src
+            double srcCx = (srcW - 1) * 0.5;
+            double srcCy = (srcH - 1) * 0.5;
+            double dstCx = (dstW - 1) * 0.5;
+            double dstCy = (dstH - 1) * 0.5;
+            // 顺时针 θ 的逆是 (-sin, cos) 形式：x' =  x*cos + y*sin; y' = -x*sin + y*cos
+            for (int y = 0; y < dstH; y++)
+            {
+                double dy = y - dstCy;
+                int rowOff = y * dstW;
+                for (int x = 0; x < dstW; x++)
+                {
+                    double dx = x - dstCx;
+                    double sx = dx * cos + dy * sin + srcCx;
+                    double sy = -dx * sin + dy * cos + srcCy;
+                    dstBuf[rowOff + x] = SampleBilinearGray(srcBuf, srcW, srcH, sx, sy);
+                }
+            }
+
+            var dst = new CalibImage(dstW, dstH, 1);
+            var dn = dst.GetNativeStruct();
+            Marshal.Copy(dstBuf, 0, dn.data, dstBuf.Length);
+            return dst;
+        }
+
+        private static byte SampleBilinearGray(byte[] src, int w, int h, double x, double y)
+        {
+            if (x < 0 || y < 0 || x > w - 1 || y > h - 1)
+                return 0;
+            int x0 = (int)Math.Floor(x);
+            int y0 = (int)Math.Floor(y);
+            int x1 = Math.Min(x0 + 1, w - 1);
+            int y1 = Math.Min(y0 + 1, h - 1);
+            double fx = x - x0;
+            double fy = y - y0;
+            int i00 = y0 * w + x0;
+            int i10 = y0 * w + x1;
+            int i01 = y1 * w + x0;
+            int i11 = y1 * w + x1;
+            double v =
+                src[i00] * (1 - fx) * (1 - fy) +
+                src[i10] * fx * (1 - fy) +
+                src[i01] * (1 - fx) * fy +
+                src[i11] * fx * fy;
+            return (byte)Math.Clamp((int)Math.Round(v), 0, 255);
         }
 
         private static bool IsIndexedPixelFormat(PixelFormat fmt) =>
@@ -281,17 +359,23 @@ namespace CalibOperatorCLI_Example
                 int h = rgb.Height;
                 int srcStride = Math.Abs(srcBd.Stride);
                 int dstStride = Math.Abs(dstBd.Stride);
+                var srcRow = new byte[srcStride];
+                var dstRow = new byte[dstStride];
                 for (int y = 0; y < h; y++)
                 {
-                    for (int x = 0; x < w; x++)
+                    Marshal.Copy(IntPtr.Add(srcBd.Scan0, y * srcStride), srcRow, 0, srcStride);
+                    int srcLimit = w * 3;
+                    for (int x = 0, si = 0; x < w; x++, si += 3)
                     {
-                        int si = y * srcStride + x * 3;
-                        byte b = Marshal.ReadByte(srcBd.Scan0, si);
-                        byte gch = Marshal.ReadByte(srcBd.Scan0, si + 1);
-                        byte r = Marshal.ReadByte(srcBd.Scan0, si + 2);
-                        byte lum = (byte)(0.299 * r + 0.587 * gch + 0.114 * b);
-                        Marshal.WriteByte(dstBd.Scan0, y * dstStride + x, lum);
+                        if (si + 2 >= srcLimit)
+                            break;
+                        byte b = srcRow[si];
+                        byte gch = srcRow[si + 1];
+                        byte r = srcRow[si + 2];
+                        dstRow[x] = (byte)((77 * r + 150 * gch + 29 * b) >> 8);
                     }
+
+                    Marshal.Copy(dstRow, 0, IntPtr.Add(dstBd.Scan0, y * dstStride), w);
                 }
             }
             finally

@@ -5662,6 +5662,48 @@ namespace CalibOperatorCLI_Example
         private static bool TryRegionFromMaskCalib(CalibImage maskCalib, out HRegion? region)
         {
             region = null;
+            if (maskCalib == null)
+                return false;
+
+            // 单通道：GenImage1 钉住托管缓冲直接 Threshold，避免 CalibToHObject 的 CopyImage 全图拷贝。
+            maskCalib.RefreshProperties();
+            if (maskCalib.Channels == 1)
+            {
+                var n = maskCalib.GetNativeStruct();
+                int w = n.width, h = n.height, nPix = w * h;
+                if (n.data != IntPtr.Zero && w > 0 && h > 0 && nPix > 0)
+                {
+                    var buf = new byte[nPix];
+                    Marshal.Copy(n.data, buf, 0, nPix);
+                    GCHandle pin = GCHandle.Alloc(buf, GCHandleType.Pinned);
+                    try
+                    {
+                        HOperatorSet.GenImage1(out HObject himg, "byte", w, h, pin.AddrOfPinnedObject());
+                        try
+                        {
+                            HOperatorSet.Threshold(himg, out HObject regHo, 1, 255);
+                            try
+                            {
+                                region = new HRegion(regHo);
+                                return region.IsInitialized();
+                            }
+                            finally
+                            {
+                                regHo.Dispose();
+                            }
+                        }
+                        finally
+                        {
+                            himg.Dispose();
+                        }
+                    }
+                    finally
+                    {
+                        pin.Free();
+                    }
+                }
+            }
+
             HObject ho = CalibToHObject(maskCalib);
             try
             {

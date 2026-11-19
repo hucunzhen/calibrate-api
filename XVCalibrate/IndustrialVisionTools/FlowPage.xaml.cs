@@ -3880,8 +3880,17 @@ namespace CalibOperatorCLI_Example
             int[]? srcBars,
             Point2D[] dst,
             int[]? dstBars,
-            string? compositeInnerFlowBaseDir)
+            string? compositeInnerFlowBaseDir,
+            IReadOnlyDictionary<string, string>? nodeParams = null)
         {
+            // 默认关闭：每轮外扩都会 O(n) 距离扫描 + 写盘，产线 20 轮可白烧数百毫秒～数秒。
+            // 打开：节点 dumpDiag=true，或环境变量 FLOW_OFFSET_DIAG=1。
+            bool dumpDiag = TryParseBoolConfig(nodeParams?.GetValueOrDefault("dumpDiag"), false)
+                || string.Equals(Environment.GetEnvironmentVariable("FLOW_OFFSET_DIAG")?.Trim(), "1", StringComparison.Ordinal)
+                || string.Equals(Environment.GetEnvironmentVariable("FLOW_OFFSET_DIAG")?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            if (!dumpDiag)
+                return;
+
             try
             {
                 string? dir = !string.IsNullOrWhiteSpace(compositeInnerFlowBaseDir) && System.IO.Directory.Exists(compositeInnerFlowBaseDir)
@@ -13703,7 +13712,8 @@ namespace CalibOperatorCLI_Example
                             barIn,
                             outPts,
                             outBarIds,
-                            compositeInnerFlowBaseDir);
+                            compositeInnerFlowBaseDir,
+                            node.Params);
                         break;
                     }
 

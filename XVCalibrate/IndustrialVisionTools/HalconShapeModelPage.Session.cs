@@ -72,11 +72,19 @@ namespace CalibOperatorCLI_Example
 
             _suppressSessionPersist = true;
             _insideSessionRestore = true;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             try
             {
                 ApplyGlobalCalibrationPathDefaultsIfEmpty();
-                bool displayReady = _imgWidth > 0 && _grayPixels != null && DisplayImage?.Source != null;
-                ApplySessionFromSettingsIfNeeded(forceReload: !displayReady);
+
+                // Frame 切走会 Unloaded，DisplayImage.Source 常被清掉，但 _grayPixels/_currentImage 仍在。
+                // 优先内存刷回，避免每次切页都读盘 + 内参/透视矫正（可达数百毫秒～数秒）。
+                bool memoryReady = HasSessionImageInMemory();
+                if (memoryReady && DisplayImage?.Source == null)
+                    TryRefreshDisplayFromMemory();
+
+                bool displayReady = memoryReady && DisplayImage?.Source != null;
+                ApplySessionFromSettingsIfNeeded(forceReload: !displayReady && !memoryReady);
                 ApplyRecipeGlobalCalibrationDefaults(forceCorrectionParams: false);
                 if (_imgWidth > 0)
                     FitImageToView();
@@ -94,8 +102,19 @@ namespace CalibOperatorCLI_Example
                 UpdateTangentFlipButtonVisibility();
                 UpdateRoiManagePanelVisibility();
                 UpdateOptionDependentPanelsVisibility();
+                sw.Stop();
+                if (sw.ElapsedMilliseconds >= 50)
+                    AppendLog($"[会话] 切页恢复 {sw.ElapsedMilliseconds}ms");
             }
         }
+
+        /// <summary>切页后视觉树可能已卸，但像素与 CalibImage 仍留在本页实例。</summary>
+        private bool HasSessionImageInMemory() =>
+            _imgWidth > 0
+            && _imgHeight > 0
+            && _grayPixels != null
+            && _grayPixels.Length >= _imgWidth * _imgHeight
+            && (_currentImage != null || _rawCalibImage != null);
 
         private void HalconShapeModelPage_Loaded(object sender, RoutedEventArgs e)
         {
@@ -417,7 +436,7 @@ namespace CalibOperatorCLI_Example
 
                 ApplyCameraCorrectionFromSettings(s);
                 ApplyExtraControlsFromSettings(s);
-                TryReapplyCameraCorrectionAfterSessionRestore();
+                // 内存图已是矫正后像素，切页只刷 BitmapSource，不再跑 Undistort/Warp
                 return;
             }
 
@@ -428,16 +447,30 @@ namespace CalibOperatorCLI_Example
                 return;
             }
 
-            bool displayReady = _imgWidth > 0 && _grayPixels != null && DisplayImage?.Source != null;
+            bool memoryReady = HasSessionImageInMemory();
+            bool displayReady = memoryReady && DisplayImage?.Source != null;
             bool sameImage = !string.IsNullOrWhiteSpace(_loadedImagePath)
                 && string.Equals(IoPath.GetFullPath(_loadedImagePath), imagePath, StringComparison.OrdinalIgnoreCase);
 
-            if (!forceReload && displayReady && sameImage)
+            // 同图已在内存：只恢复 ROI/控件，不重读文件、不重跑矫正
+            if (!forceReload && memoryReady && sameImage)
             {
+                if (!displayReady)
+                    TryRefreshDisplayFromMemory();
                 ApplyCameraCorrectionFromSettings(s);
                 ApplyRoiFromSettings(s);
                 ApplyExtraControlsFromSettings(s);
-                TryReapplyCameraCorrectionAfterSessionRestore();
+                return;
+            }
+
+            // 内存有图但会话路径不同：仍优先内存（避免误强制读盘）；仅 forceReload 时读盘
+            if (!forceReload && memoryReady)
+            {
+                if (DisplayImage?.Source == null)
+                    TryRefreshDisplayFromMemory();
+                ApplyCameraCorrectionFromSettings(s);
+                ApplyRoiFromSettings(s);
+                ApplyExtraControlsFromSettings(s);
                 return;
             }
 

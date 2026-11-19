@@ -75,6 +75,12 @@ namespace FlowSmokeTests
                     Console.WriteLine("=== PointsCanvasRendererSmokeTest ===");
                     return PointsCanvasRendererSmokeTest.Run();
                 }
+
+                if (args[i] == "--shape-load-correct-timing")
+                {
+                    Console.WriteLine("=== ShapePageLoadCorrectTimingSmokeTest ===");
+                    return ShapePageLoadCorrectTimingSmokeTest.Run(root);
+                }
             }
 
             Console.WriteLine("=== FlowCalibrationSmokeTest ===");
