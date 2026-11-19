@@ -1375,12 +1375,20 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "polyline_uniform_offset",
                 DisplayName = "轮廓/轨迹均匀外扩",
-                Description = "沿法向等距偏移（平行曲线）：正距离=闭合轮廓外扩一圈、开折线向左侧偏置。支持 Point2D[] / CalibPoint3D[]（仅 XY 偏移、保留 Z）/ HalconXld（HALCON gen_parallel_contour_xld）。按 BarIds 或 GroupBarIds 分段；负距离=内缩。",
+                Description = "沿法向等距偏移（平行曲线）：正距离=闭合轮廓外扩一圈、开折线向左侧偏置。支持 Point2D[] / CalibPoint3D[]（仅 XY 偏移、保留 Z）/ HalconXld（HALCON gen_parallel_contour_xld）。按 BarIds 或 GroupBarIds 分段；负距离=内缩。interactiveParams=true 时运行弹出参数窗可改距离等。",
                 Category = "预处理",
                 Params =
                 {
+                    new OperatorParam
+                    {
+                        Name = "interactiveParams",
+                        DisplayName = "运行时弹窗改参",
+                        DefaultValue = "false",
+                        Description = "true=每次执行前弹窗修改偏移距离/闭合/HALCON 模式；取消则中止本算子。默认 false。",
+                        Options = new List<string> { "true", "false" }
+                    },
                     new OperatorParam { Name = "offsetDistance", DisplayName = "偏移距离", DefaultValue = "5", Description = "与坐标同单位（像素或 mm）；正=外扩，负=内缩" },
-                    new OperatorParam { Name = "closed", DisplayName = "闭合轮廓", DefaultValue = "true", Description = "true=首尾闭合；false=开折线" },
+                    new OperatorParam { Name = "closed", DisplayName = "闭合轮廓", DefaultValue = "true", Description = "true=首尾闭合；false=开折线", Options = new List<string> { "true", "false" } },
                     new OperatorParam { Name = "halconMode", DisplayName = "HALCON法向模式", DefaultValue = "regression_normal", Description = "gen_parallel_contour_xld 的 Mode。Point2D 点列无 edge_direction/angle 时 gradient/contour_normal 会自动改用 regression_normal", Options = new List<string> { "regression_normal", "contour_normal", "gradient" } }
                 },
                 Ports =
@@ -2278,10 +2286,18 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "world_traj_offset",
                 DisplayName = "世界轨迹偏置",
-                Description = "在世界坐标(mm)下按条号整条平移焊道，不是沿法向外扩。循环每轮只有一条时，接循环 Index 作为本轮条号再查表；未接 Index 则用点列 BarIds。表中没有的条号不偏置。顺序：偏置 → 闭合折线 → 超程 → 收尾距离。",
+                Description = "在世界坐标(mm)下按条号整条平移焊道，不是沿法向外扩。循环每轮只有一条时，接循环 Index 作为本轮条号再查表；未接 Index 则用点列 BarIds。表中没有的条号不偏置。顺序：偏置 → 闭合折线 → 超程 → 收尾距离。interactiveParams=true 时运行弹出参数窗可改偏置表等。",
                 Category = "输出",
                 Params =
                 {
+                    new OperatorParam
+                    {
+                        Name = "interactiveParams",
+                        DisplayName = "运行时弹窗改参",
+                        DefaultValue = "false",
+                        Description = "true=每次执行前弹窗修改偏置表/闭合/超程/收尾；取消则中止本算子。默认 false。",
+                        Options = new List<string> { "true", "false" }
+                    },
                     new OperatorParam
                     {
                         Name = "offsetByBar",

@@ -41,6 +41,11 @@ namespace CalibOperatorCLI_Example
 
         public static bool IsApplied => Volatile.Read(ref _applyState) == 2;
 
+        /// <summary>预检失败（版本错配等）后为 true；此时勿再调入原生 SetSystem。</summary>
+        public static bool IsBlocked => Volatile.Read(ref _applyState) == 3;
+
+        public static string? BlockReason { get; private set; }
+
         public static T RunExclusive<T>(Func<T> work, HalconThreadPolicy policy = HalconThreadPolicy.Geometry)
         {
             EnsureApplied();
@@ -169,22 +174,75 @@ namespace CalibOperatorCLI_Example
             catch { /* 旧版 HALCON 忽略 */ }
         }
 
+        /// <summary>
+        /// 应用 thread_num 等全局设置。预检失败时抛托管异常（避免再进原生导致 AccessViolation）。
+        /// 启动阶段请用 <see cref="TryEnsureApplied"/>。
+        /// </summary>
         public static void EnsureApplied()
         {
-            if (Volatile.Read(ref _applyState) == 2)
-                return;
+            if (!TryEnsureApplied(out string? error) && !string.IsNullOrEmpty(error))
+                throw new InvalidOperationException(error);
+        }
+
+        public static bool TryEnsureApplied(out string? error)
+        {
+            error = null;
+            int state = Volatile.Read(ref _applyState);
+            if (state == 2)
+                return true;
+            if (state == 3)
+            {
+                error = BlockReason ?? "HALCON 运行时已禁用（预检失败）";
+                return false;
+            }
 
             if (Interlocked.CompareExchange(ref _applyState, 1, 0) != 0)
             {
-                while (Volatile.Read(ref _applyState) == 1)
-                    Thread.Sleep(0);
-                return;
+                while (true)
+                {
+                    state = Volatile.Read(ref _applyState);
+                    if (state == 1)
+                    {
+                        Thread.Sleep(0);
+                        continue;
+                    }
+
+                    if (state == 2)
+                        return true;
+                    error = BlockReason ?? "HALCON 运行时已禁用（预检失败）";
+                    return false;
+                }
             }
 
             try
             {
+                if (!HalconNativeBootstrap.EnsureReady(out string? bootErr))
+                {
+                    BlockReason = bootErr;
+                    error = bootErr;
+                    Volatile.Write(ref _applyState, 3);
+                    return false;
+                }
+
                 int threads = ResolveThreadNum();
                 bool parallelize = ResolveParallelizeOperators();
+
+                // 先读 version 做一次轻量初始化；失败则不要继续 SetSystem
+                try
+                {
+                    HOperatorSet.GetSystem("version", out HTuple version);
+                    System.Diagnostics.Debug.WriteLine($"[HALCON] version={version}");
+                }
+                catch (Exception warmEx)
+                {
+                    BlockReason =
+                        "HALCON 无法初始化（GetSystem version 失败）: " + warmEx.Message
+                        + "。请检查 license、HALCONROOT 与 exe 目录下 halcon.dll 是否与 HalconDotNet 同版本。";
+                    error = BlockReason;
+                    Volatile.Write(ref _applyState, 3);
+                    System.Diagnostics.Debug.WriteLine($"[HALCON] warm-up failed: {warmEx.Message}");
+                    return false;
+                }
 
                 HOperatorSet.SetSystem("thread_num", threads);
                 HOperatorSet.SetSystem("parallelize_operators", parallelize ? "true" : "false");
@@ -195,11 +253,15 @@ namespace CalibOperatorCLI_Example
                 _configuredParallelizeOperators = parallelize;
                 Volatile.Write(ref _applyState, 2);
                 TraceApplied(threads, parallelize);
+                return true;
             }
             catch (Exception ex)
             {
-                Interlocked.Exchange(ref _applyState, 0);
+                BlockReason = "HALCON SetSystem 失败: " + ex.Message;
+                error = BlockReason;
+                Volatile.Write(ref _applyState, 3);
                 System.Diagnostics.Debug.WriteLine($"[HALCON] SetSystem(thread_num) failed: {ex.Message}");
+                return false;
             }
         }
 
@@ -267,9 +329,16 @@ namespace CalibOperatorCLI_Example
         public static int EffectiveThreadNum => 1;
         public static bool ParallelizeOperators => false;
         public static bool IsApplied => false;
+        public static bool IsBlocked => false;
+        public static string? BlockReason => null;
         public static bool IsInsideOperatorGate => false;
         public static bool IsTraceEnabled() => false;
         public static void EnsureApplied() { }
+        public static bool TryEnsureApplied(out string? error)
+        {
+            error = null;
+            return true;
+        }
         public static T RunExclusive<T>(Func<T> work, HalconThreadPolicy policy = HalconThreadPolicy.Geometry) => work();
         public static void RunExclusive(Action work, HalconThreadPolicy policy = HalconThreadPolicy.Geometry) => work();
         public static T RunGeometrySafe<T>(Func<T> work) => work();

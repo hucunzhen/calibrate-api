@@ -43,6 +43,7 @@
       "Y": 0,
       "Params": {
         "pointPortCount": "2",
+        "strokeWidth": "0.1",
         "dotRadius": "0.1",
         "pointLineJoin": "auto",
         "enable": "true",
@@ -111,8 +112,8 @@
       "Y": 64,
       "Params": {
         "skipMatch": "true",
-        "fineAngleStart": "-1",
-        "fineAngleExtent": "2",
+        "fineAngleStart": "-2",
+        "fineAngleExtent": "4",
         "fineAngleMargin": "1",
         "fineMinScore": "0.1",
         "fineNumLevels": "0",

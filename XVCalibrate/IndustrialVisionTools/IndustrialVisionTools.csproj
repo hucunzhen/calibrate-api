@@ -26,20 +26,27 @@
        HalconRootEffective：仅在候选路径下存在 bin 时采纳，否则依次尝试 D:\HALCON、HALCONROOT，最后仍回退原 HalconRoot/D:\HALCON。 -->
   <PropertyGroup>
     <HalconRootEffective Condition="'$(HalconRoot)' != '' and Exists('$(HalconRoot)\bin')">$(HalconRoot)</HalconRootEffective>
+    <HalconRootEffective Condition="'$(HalconRootEffective)'=='' and Exists('D:\Halcon21.05\HALCON-21.05-Progress\bin')">D:\Halcon21.05\HALCON-21.05-Progress</HalconRootEffective>
+    <HalconRootEffective Condition="'$(HalconRootEffective)'=='' and Exists('D:\work\HALCON-25.11-Progress\bin')">D:\work\HALCON-25.11-Progress</HalconRootEffective>
     <HalconRootEffective Condition="'$(HalconRootEffective)'=='' and Exists('D:\HALCON\bin')">D:\HALCON</HalconRootEffective>
     <HalconRootEffective Condition="'$(HalconRootEffective)'=='' and '$(HALCONROOT)' != '' and Exists('$(HALCONROOT)\bin')">$(HALCONROOT)</HalconRootEffective>
     <HalconRootEffective Condition="'$(HalconRootEffective)'=='' and '$(HalconRoot)' != ''">$(HalconRoot)</HalconRootEffective>
-    <HalconRootEffective Condition="'$(HalconRootEffective)'==''">D:\HALCON</HalconRootEffective>
+    <HalconRootEffective Condition="'$(HalconRootEffective)'==''">D:\Halcon21.05\HALCON-21.05-Progress</HalconRootEffective>
   </PropertyGroup>
   <PropertyGroup>
+    <!-- Progress 包目录名为 halcondotnet.dll；旧布局为 HalconDotNet.dll。优先较新的 TF 目录。 -->
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet80\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet80\HalconDotNet.dll</HalconDotNetDll>
+    <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet80\halcondotnet.dll')">$(HalconRootEffective)\bin\dotnet80\halcondotnet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet60\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet60\HalconDotNet.dll</HalconDotNetDll>
+    <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet60\halcondotnet.dll')">$(HalconRootEffective)\bin\dotnet60\halcondotnet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet50\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet50\HalconDotNet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet48\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet48\HalconDotNet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet45\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet45\HalconDotNet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet40\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet40\HalconDotNet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet35\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet35\HalconDotNet.dll</HalconDotNetDll>
+    <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet35\halcondotnet.dll')">$(HalconRootEffective)\bin\dotnet35\halcondotnet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet20\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnet20\HalconDotNet.dll</HalconDotNetDll>
+    <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnet20\halcondotnet.dll')">$(HalconRootEffective)\bin\dotnet20\halcondotnet.dll</HalconDotNetDll>
     <HalconDotNetDll Condition="'$(HalconDotNetDll)'=='' and Exists('$(HalconRootEffective)\bin\dotnetcore31\HalconDotNet.dll')">$(HalconRootEffective)\bin\dotnetcore31\HalconDotNet.dll</HalconDotNetDll>
   </PropertyGroup>
   <!-- 本地 HALCON 安装优先；否则回退 NuGet（MVTec.HalconDotNet）以启用 HALCON_ENABLED -->
@@ -47,7 +54,7 @@
     <HalconEnabled>true</HalconEnabled>
   </PropertyGroup>
   <ItemGroup Condition="'$(HalconDotNetDll)' == ''">
-    <PackageReference Include="MVTec.HalconDotNet" Version="25110.0.0" />
+      <PackageReference Include="MVTec.HalconDotNet" Version="21050.0.0" />
   </ItemGroup>
   <PropertyGroup Condition="'$(HalconDotNetDll)' == ''">
     <HalconEnabled>true</HalconEnabled>
@@ -58,6 +65,7 @@
   <ItemGroup Condition="'$(HalconDotNetDll)' != ''">
     <Reference Include="HalconDotNet">
       <HintPath>$(HalconDotNetDll)</HintPath>
+      <Private>true</Private>
     </Reference>
   </ItemGroup>
   <ItemGroup Condition="'$(HalconEnabled)' != 'true'">
@@ -207,12 +215,22 @@
     <EnableUnmanagedDebugging>true</EnableUnmanagedDebugging>
   </PropertyGroup>
 
-  <!-- HALCON x64 原生 DLL（与 exe 同目录，供 halconxl 等加载） -->
+  <!-- HALCON x64 原生 DLL + 托管绑定（与 exe 同目录；覆盖输出目录残留旧版） -->
   <Target Name="CopyHalconNativeDlls" AfterTargets="Build" Condition="Exists('$(HalconRootEffective)\bin\x64-win64')">
     <ItemGroup>
       <_HalconNative Include="$(HalconRootEffective)\bin\x64-win64\*.dll" />
     </ItemGroup>
     <Copy SourceFiles="@(_HalconNative)" DestinationFolder="$(OutputPath)" SkipUnchangedFiles="true" />
+    <Copy SourceFiles="$(HalconDotNetDll)" DestinationFiles="$(OutputPath)HalconDotNet.dll" SkipUnchangedFiles="true" Condition="'$(HalconDotNetDll)' != '' and Exists('$(HalconDotNetDll)')" />
+  </Target>
+
+  <!-- 无匹配安装时删掉输出目录残留的旧 halcon*.dll，避免托管绑定与原生库大版本错配导致 AccessViolation -->
+  <Target Name="RemoveStaleHalconNativeWithoutInstall" AfterTargets="Build" Condition="!Exists('$(HalconRootEffective)\bin\x64-win64')">
+    <ItemGroup>
+      <_StaleHalconNative Include="$(OutputPath)halcon.dll;$(OutputPath)halconxl.dll;$(OutputPath)halconc.dll;$(OutputPath)halconcxl.dll;$(OutputPath)halconcpp.dll;$(OutputPath)halconcppxl.dll;$(OutputPath)halcondl.dll;$(OutputPath)halcondlxl.dll" />
+    </ItemGroup>
+    <Delete Files="@(_StaleHalconNative)" TreatErrorsAsWarnings="true" />
+    <Warning Text="未找到 HALCON 原生目录 '$(HalconRootEffective)\bin\x64-win64'。已尝试清理输出目录残留 halcon*.dll。请安装匹配的 HALCON（当前工程默认 D:\Halcon21.05\HALCON-21.05-Progress / MVTec.HalconDotNet 21050）并修正 HALCONROOT。" />
   </Target>
 
   <!-- dotnet publish：在 SDK 拷贝到 PublishDir 之前写入，确保 Inno 与运行时一致 -->

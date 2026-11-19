@@ -12702,6 +12702,7 @@ namespace CalibOperatorCLI_Example
 
                     case "world_traj_offset":
                     {
+                        PromptInteractiveOperatorParamsIfEnabled(node, "世界轨迹偏置");
                         var offsetsByBar = WorldTrajectoryOffset.ParseOffsetByBar(
                             node.Params.GetValueOrDefault("offsetByBar", "") ?? "");
                         bool closePolyline = SendPlcBatchPlanner.ParseBoolParam(
@@ -13562,6 +13563,7 @@ namespace CalibOperatorCLI_Example
 
                     case "polyline_uniform_offset":
                     {
+                        PromptInteractiveOperatorParamsIfEnabled(node, "轮廓/轨迹均匀外扩");
                         double offsetDist = 5.0;
                         if (node.Params.TryGetValue("offsetDistance", out var offText) &&
                             !string.IsNullOrWhiteSpace(offText) &&
@@ -16287,24 +16289,60 @@ namespace CalibOperatorCLI_Example
         }
 
         /// <summary>
-        /// 弹窗编辑算子参数
+        /// 运行时弹窗改参：interactiveParams=true 时弹出；取消则抛出 OperationCanceledException。
         /// </summary>
-        private void EditNodeParams(FlowNode node)
+        private void PromptInteractiveOperatorParamsIfEnabled(FlowNode node, string opLabel)
         {
-            var editableParams = node.Def.Params;
-            if (editableParams.Count == 0) return;
+            if (!ParseFlowBoolParam(node.Params, "interactiveParams", defaultValue: false))
+                return;
+
+            bool accepted = false;
+            RunOnUiThread(() =>
+            {
+                accepted = EditNodeParams(
+                    node,
+                    dialogTitleSuffix: "运行时改参",
+                    excludeParamNames: new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "interactiveParams" });
+            });
+            if (!accepted)
+                throw new OperationCanceledException($"{opLabel}: 已取消参数设置");
+        }
+
+        /// <summary>
+        /// 弹窗编辑算子参数。返回是否确定保存。
+        /// </summary>
+        private void EditNodeParams(FlowNode node) => EditNodeParams(node, dialogTitleSuffix: null, excludeParamNames: null);
+
+        private bool EditNodeParams(
+            FlowNode node,
+            string? dialogTitleSuffix,
+            ISet<string>? excludeParamNames)
+        {
+            var editableParams = node.Def.Params
+                .Where(p => excludeParamNames == null || !excludeParamNames.Contains(p.Name))
+                .ToList();
+            if (editableParams.Count == 0)
+                return true;
 
             bool compositeUi = node.Def.TypeId == "composite";
+            bool trajOffsetUi = node.Def.TypeId is "world_traj_offset" or "polyline_uniform_offset";
 
             const int paramLabelWidth = 128;
-            int inputFieldWidth = compositeUi ? 400 : 260;
+            int inputFieldWidth = compositeUi || trajOffsetUi ? 400 : 260;
 
+            string title = string.IsNullOrWhiteSpace(dialogTitleSuffix)
+                ? $"{node.Def.DisplayName} - 算子配置面板"
+                : $"{node.Def.DisplayName} - {dialogTitleSuffix}";
             var win = new Window
             {
-                Title = $"{node.Def.DisplayName} - 算子配置面板",
-                Width = compositeUi ? 680 : 520,
-                Height = compositeUi ? Math.Min(420 + editableParams.Count * 72, 720) : Math.Min(80 + editableParams.Count * 78, 620),
-                MinWidth = compositeUi ? 540 : 440,
+                Title = title,
+                Width = compositeUi || trajOffsetUi ? 680 : 520,
+                Height = compositeUi
+                    ? Math.Min(420 + editableParams.Count * 72, 720)
+                    : trajOffsetUi
+                        ? Math.Min(160 + editableParams.Count * 88, 720)
+                        : Math.Min(80 + editableParams.Count * 78, 620),
+                MinWidth = compositeUi || trajOffsetUi ? 540 : 440,
                 MinHeight = compositeUi ? 360 : 220,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
                 Owner = Window.GetWindow(this),
@@ -16412,6 +16450,22 @@ namespace CalibOperatorCLI_Example
                         VerticalAlignment = VerticalAlignment.Top,
                         FontFamily = new FontFamily("Consolas"),
                         FontSize = 11
+                    };
+                }
+                else if (param.Name == "offsetByBar" && node.Def.TypeId == "world_traj_offset")
+                {
+                    input = new TextBox
+                    {
+                        Width = 460,
+                        MinHeight = 96,
+                        Text = currentValue,
+                        TextWrapping = TextWrapping.Wrap,
+                        AcceptsReturn = true,
+                        VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                        VerticalAlignment = VerticalAlignment.Top,
+                        FontFamily = new FontFamily("Consolas"),
+                        FontSize = 11,
+                        ToolTip = "每行或分号分隔：条号:ΔX,ΔY，例如\n0:0,0.3\n1:0,-0.2\n0-9:0,0.3"
                     };
                 }
                 else if (compositeUi && (param.Name == "innerFlowJson" || param.Name == "bindingsJson"))
@@ -16631,7 +16685,7 @@ namespace CalibOperatorCLI_Example
             root.Children.Add(scroll);
 
             win.Content = root;
-            win.ShowDialog();
+            return win.ShowDialog() == true;
         }
 
         /// <summary>

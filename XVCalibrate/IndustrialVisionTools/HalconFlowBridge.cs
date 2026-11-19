@@ -18,7 +18,7 @@ namespace CalibOperatorCLI_Example
     /// </summary>
     internal static partial class HalconFlowBridge
     {
-        static HalconFlowBridge() => HalconRuntimeSettings.EnsureApplied();
+        static HalconFlowBridge() => HalconRuntimeSettings.TryEnsureApplied(out _);
 
         /// <summary>单通道灰度经 GenImage1 导入 HALCON（无临时 BMP）。</summary>
         private static HObject CalibGrayToHObject(CalibImage grayImg)

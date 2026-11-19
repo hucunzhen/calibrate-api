@@ -1775,7 +1775,7 @@ namespace CalibOperatorCLI_Example
                         && _selectedVertexConnector < 0
                         && ReferenceEquals(path, _selectedVertexPath)
                         && i == _selectedVertexIndex;
-                    AddVertexHandle(path.Vertices[i], selected);
+                    AddVertexHandle(path.Vertices[i], selected, isStart: i == 0);
                 }
 
                 int edges = RoiContourPath.GetEdgeCount(path);
@@ -1821,24 +1821,30 @@ namespace CalibOperatorCLI_Example
             }
         }
 
-        private void AddVertexHandle(Point roi, bool selected, bool viaMark = false)
+        private void AddVertexHandle(Point roi, bool selected, bool viaMark = false, bool isStart = false)
         {
             if (DimensionOverlay == null)
                 return;
             Point p = RoiToImagePx(roi);
             double inv = 1.0 / Math.Max(_scale, 1e-6);
-            double size = (selected ? 9.0 : 6.0) * inv;
+            double size = (selected || isStart ? 9.0 : 6.0) * inv;
             Brush fill = selected
                 ? Brushes.Cyan
-                : viaMark
-                    ? new SolidColorBrush(Color.FromRgb(255, 204, 128))
-                    : Brushes.White;
+                : isStart
+                    ? new SolidColorBrush(Color.FromRgb(76, 175, 80))
+                    : viaMark
+                        ? new SolidColorBrush(Color.FromRgb(255, 204, 128))
+                        : Brushes.White;
             var mark = new Ellipse
             {
                 Width = size,
                 Height = size,
                 Fill = fill,
-                Stroke = selected ? Brushes.DarkCyan : new SolidColorBrush(Color.FromRgb(33, 33, 33)),
+                Stroke = selected
+                    ? Brushes.DarkCyan
+                    : isStart
+                        ? new SolidColorBrush(Color.FromRgb(27, 94, 32))
+                        : new SolidColorBrush(Color.FromRgb(33, 33, 33)),
                 StrokeThickness = Math.Max(0.6 * inv, 0.4 * inv),
                 IsHitTestVisible = false
             };
@@ -4021,6 +4027,7 @@ namespace CalibOperatorCLI_Example
                        + "滚轮 / 工具栏 －＋：缩放整图（不改 ROI）。空白处右键拖：平移视图。空格或「重置视图」适应窗口。「刷新」/ F5：重绘图像与叠图（去掉残影，不改 ROI、不改缩放）。\n"
                        + "只删边（Delete / 右键「只删此边」）：去掉该段，其余边的位置和圆弧不变。删首/末边只去掉多余端点；删中间边会拆成两条轨迹。\n"
                        + "删除并拼接（Shift+Delete）：后续边接到缺口上，邻接圆弧可能被拉斜。\n"
+                       + "右键顶点「设为起点」：生成轨迹从该点开始（开放路径仅首/末端，末端会反转；绿点为当前起点）。\n"
                        + "要改某一边的长度/半径：选中后拖或弹窗，邻段会连锁。删错了用 Ctrl+Z。\n"
                        + "闭合外框（圆角矩形等）也可用「多边形」画闭合路径。";
             }
@@ -4031,7 +4038,8 @@ namespace CalibOperatorCLI_Example
                        + "Alt+点：强制选中/拖顶点或边。画线过程中普通单击是加点；要改已有点/边请按住 Alt 再点。\n"
                        + "Ctrl+拖：整体平移。「缩放ROI…」输入精确倍率。滚轮 / －＋：缩放整图（不改 ROI）。空白处右键拖：平移视图。「刷新」/ F5 重绘叠图。\n"
                        + "改已有边：点顶点直接拖该点；点边拖动平移该段；松手未拖则弹窗。拖边会连锁邻段（平移+旋转，不缩放）。\n"
-                       + "删段：已闭合时在该边断开并保留全部顶点。未闭合时 Delete 只删端点边不拼接；中间边需改用开放轨迹，或 Shift+Delete 拼接。\n";
+                       + "删段：已闭合时在该边断开并保留全部顶点。未闭合时 Delete 只删端点边不拼接；中间边需改用开放轨迹，或 Shift+Delete 拼接。\n"
+                       + "右键顶点「设为起点」：闭合后旋转起点，导出/生成轮廓从绿点开始。\n";
             }
 
             if (IsRingModeActive())
@@ -4516,20 +4524,20 @@ namespace CalibOperatorCLI_Example
             UpdateRoiEditHint();
         }
 
-        /// <summary>矩形/圆形/多边形/环形默认隐藏；仅当前就是这些模式（例如加载了对应 ROI）时才显示。</summary>
+        /// <summary>矩形/圆形始终可选；多边形/环形仅当前就是这些模式（例如加载了对应 ROI）时才显示。</summary>
         private void UpdateClosedShapeModeVisibility()
         {
-            bool showClosed = IsRotatedRectModeActive() || IsCircleModeActive()
-                || RbPolygonMode?.IsChecked == true || IsRingModeActive();
-            var vis = showClosed ? Visibility.Visible : Visibility.Collapsed;
             if (RbRotatedRectMode != null)
-                RbRotatedRectMode.Visibility = vis;
+                RbRotatedRectMode.Visibility = Visibility.Visible;
             if (RbCircleMode != null)
-                RbCircleMode.Visibility = vis;
+                RbCircleMode.Visibility = Visibility.Visible;
+
+            bool showPolyRing = RbPolygonMode?.IsChecked == true || IsRingModeActive();
+            var polyRingVis = showPolyRing ? Visibility.Visible : Visibility.Collapsed;
             if (RbPolygonMode != null)
-                RbPolygonMode.Visibility = vis;
+                RbPolygonMode.Visibility = polyRingVis;
             if (RbRingMode != null)
-                RbRingMode.Visibility = vis;
+                RbRingMode.Visibility = polyRingVis;
         }
 
         // ───────── ROI 线段点击选中 / 弹窗编辑 ─────────
@@ -7140,6 +7148,17 @@ namespace CalibOperatorCLI_Example
 
             var imgPt = GetImagePointFromMouse(e);
             if (CanClickEditRoiSegments()
+                && TryHitRoiVertex(imgPt, out RoiVertexHit vertexHit)
+                && vertexHit.Kind == RoiVertexHitKind.Vertex
+                && vertexHit.Path != null)
+            {
+                SetSelectedVertexHighlight(vertexHit);
+                _pendingRoiSegmentContextMenu = true;
+                e.Handled = true;
+                return;
+            }
+
+            if (CanClickEditRoiSegments()
                 && TryHitSelectableLine(imgPt, out bool isConnector, out RoiContourPath? path, out int index))
             {
                 if (isConnector)
@@ -7186,11 +7205,24 @@ namespace CalibOperatorCLI_Example
             bool hasConnector = _selectedConnectorIndex >= 0
                                 && _selectedConnectorIndex < _trajectoryConnectors.Count;
             bool hasPathSeg = _selectedRoiSegmentPath != null && _selectedRoiSegmentEdge >= 0;
-            if (!hasConnector && !hasPathSeg)
+            bool hasVertex = !_selectedVertexIsVia
+                             && _selectedVertexConnector < 0
+                             && _selectedVertexPath != null
+                             && _selectedVertexIndex >= 0
+                             && _selectedVertexIndex < _selectedVertexPath.VertexCount;
+            if (!hasConnector && !hasPathSeg && !hasVertex)
                 return;
 
             var menu = new ContextMenu();
-            if (hasConnector)
+            if (hasVertex)
+            {
+                var miStart = new MenuItem { Header = "设为起点" };
+                RoiContourPath startPath = _selectedVertexPath!;
+                int startIdx = _selectedVertexIndex;
+                miStart.Click += (_, _) => TrySetSelectedPathStart(startPath, startIdx);
+                menu.Items.Add(miStart);
+            }
+            else if (hasConnector)
             {
                 var miDeleteConnector = new MenuItem { Header = "删除辅助线" };
                 miDeleteConnector.Click += (_, _) => TryDeleteSelectedRoiSegment();
@@ -7198,6 +7230,12 @@ namespace CalibOperatorCLI_Example
             }
             else
             {
+                var miStartEdge = new MenuItem { Header = "设本边起点为轨迹起点" };
+                RoiContourPath edgePath = _selectedRoiSegmentPath!;
+                int edgeIdx = _selectedRoiSegmentEdge;
+                miStartEdge.Click += (_, _) => TrySetSelectedPathStart(edgePath, edgeIdx);
+                menu.Items.Add(miStartEdge);
+
                 var miKeep = new MenuItem { Header = "只删此边（其余不动）" };
                 miKeep.Click += (_, _) => TryDeleteSelectedRoiSegment(stitchRemaining: false);
                 menu.Items.Add(miKeep);
@@ -7215,6 +7253,35 @@ namespace CalibOperatorCLI_Example
                 if (ReferenceEquals(ViewHost.ContextMenu, menu))
                     ViewHost.ContextMenu = null;
             };
+        }
+
+        /// <summary>将路径上指定顶点设为起点（闭合旋转；开放仅首/末端，末端则反转）。</summary>
+        private void TrySetSelectedPathStart(RoiContourPath path, int vertexIndex)
+        {
+            if (path == null)
+                return;
+
+            if (IsOpenTrajectoriesModeActive())
+                _openTrajSceneEditBefore = CaptureOpenTrajSceneSnapshot();
+
+            if (!RoiContourPath.TrySetStartVertex(path, vertexIndex, out string error))
+            {
+                MessageBox.Show(error, "设为起点", MessageBoxButton.OK, MessageBoxImage.Warning);
+                _openTrajSceneEditBefore = null;
+                return;
+            }
+
+            AfterRoiSegmentEdited(path, -1, "设为起点");
+            if (path.VertexCount > 0)
+            {
+                SetSelectedVertexHighlight(new RoiVertexHit
+                {
+                    Kind = RoiVertexHitKind.Vertex,
+                    Path = path,
+                    Index = 0,
+                    Origin = path.Vertices[0]
+                });
+            }
         }
 
         // ───────── 鼠标滚轮缩放整图（不改 ROI） ─────────

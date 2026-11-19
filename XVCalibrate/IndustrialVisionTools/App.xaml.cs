@@ -60,7 +60,24 @@ namespace CalibOperatorCLI_Example
             AppRunLog.BeginSession("OnStartup");
             HookCrashLogging();
             AppRunLog.Info($"args=[{string.Join(" ", e.Args ?? Array.Empty<string>())}]");
-            HalconRuntimeSettings.EnsureApplied();
+            AppRunLog.Info($"HALCONROOT(process)={Environment.GetEnvironmentVariable("HALCONROOT") ?? "(null)"}");
+            // 勿在启动时强行 SetSystem：HalconDotNet 与旧 halcon.dll 错配会原生 AccessViolation。
+            if (!HalconRuntimeSettings.TryEnsureApplied(out string? halconErr))
+            {
+                AppRunLog.Error(halconErr ?? "HALCON 预检失败");
+                try
+                {
+                    MessageBox.Show(
+                        (halconErr ?? "HALCON 预检失败")
+                        + "\n\n程序可继续打开，但 HALCON 相关功能不可用。"
+                        + "\n请安装与 HalconDotNet 同版本的 HALCON，删除 exe 目录残留的旧 halcon*.dll，"
+                        + "并修正用户环境变量 HALCONROOT 后重新生成。",
+                        "HALCON 运行时",
+                        MessageBoxButton.OK,
+                        MessageBoxImage.Warning);
+                }
+                catch { /* 无 UI 时忽略 */ }
+            }
             var mainWindow = new MainWindow();
             mainWindow.Show();
             AppRunLog.Info($"logFile={AppRunLog.CurrentLogPath}");

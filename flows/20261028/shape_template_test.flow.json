@@ -98,6 +98,7 @@
       "X": 1383,
       "Y": 460,
       "Params": {
+        "interactiveParams": "false",
         "offsetByBar": "0:0,-5;",
         "closePolyline": "true",
         "overrunDist": "0",
@@ -119,8 +120,8 @@
     {
       "Id": "f77fdce0-f816-445b-9946-4e56894c7cef",
       "TypeId": "display",
-      "X": 1840,
-      "Y": 324,
+      "X": 2069,
+      "Y": 361,
       "Params": {
         "pointPortCount": "2",
         "strokeWidth": "0.1",
@@ -133,8 +134,8 @@
     {
       "Id": "69cabe75-d47b-4616-9caf-5797d424c890",
       "TypeId": "flow_sink",
-      "X": 1626,
-      "Y": 483,
+      "X": 1839,
+      "Y": 371,
       "Params": {
         "acceptNull": "false",
         "enable": "true",
@@ -160,6 +161,31 @@
       "Params": {
         "angleDeg": "10",
         "expandCanvas": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "75462a12-8e77-48e1-8b30-a475255cf706",
+      "TypeId": "polyline_uniform_offset",
+      "X": 1605,
+      "Y": 277,
+      "Params": {
+        "interactiveParams": "false",
+        "offsetDistance": "2",
+        "closed": "false",
+        "halconMode": "gradient",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "43532013-dbdb-48c4-9a48-931bd8fc958e",
+      "TypeId": "flow_sink",
+      "X": 1728,
+      "Y": 517,
+      "Params": {
+        "acceptNull": "false",
         "enable": "true",
         "disable": "false"
       }
@@ -200,12 +226,6 @@
       "FromNodeId": "b6ff3f1d-726c-4749-9520-e97c0a07bd7f",
       "FromPort": "World",
       "ToNodeId": "f07f9ee8-0a75-4064-bc8d-fa3112fb8ada",
-      "ToPort": "In"
-    },
-    {
-      "FromNodeId": "f07f9ee8-0a75-4064-bc8d-fa3112fb8ada",
-      "FromPort": "Out",
-      "ToNodeId": "69cabe75-d47b-4616-9caf-5797d424c890",
       "ToPort": "In"
     },
     {
@@ -321,6 +341,36 @@
       "FromPort": "Out",
       "ToNodeId": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
       "ToPort": "Img"
+    },
+    {
+      "FromNodeId": "f07f9ee8-0a75-4064-bc8d-fa3112fb8ada",
+      "FromPort": "Out",
+      "ToNodeId": "75462a12-8e77-48e1-8b30-a475255cf706",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "f07f9ee8-0a75-4064-bc8d-fa3112fb8ada",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "75462a12-8e77-48e1-8b30-a475255cf706",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "75462a12-8e77-48e1-8b30-a475255cf706",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "43532013-dbdb-48c4-9a48-931bd8fc958e",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "43532013-dbdb-48c4-9a48-931bd8fc958e",
+      "FromPort": "List",
+      "ToNodeId": "f77fdce0-f816-445b-9946-4e56894c7cef",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "75462a12-8e77-48e1-8b30-a475255cf706",
+      "FromPort": "Out",
+      "ToNodeId": "69cabe75-d47b-4616-9caf-5797d424c890",
+      "ToPort": "In"
     }
   ],
   "Meta": {

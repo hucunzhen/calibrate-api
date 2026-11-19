@@ -391,6 +391,97 @@ namespace CalibOperatorCLI_Example
             return path.VertexCount - 1;
         }
 
+        /// <summary>
+        /// 将指定顶点设为路径起点，后续生成/导出的点列从该点开始。
+        /// 闭合：循环旋转顶点与边；开放：仅允许已是首点，或选末端（整条反转）。
+        /// </summary>
+        public static bool TrySetStartVertex(RoiContourPath path, int vertexIndex, out string error)
+        {
+            error = "";
+            if (path == null)
+            {
+                error = "路径无效";
+                return false;
+            }
+
+            int n = path.VertexCount;
+            if (n < 2 || vertexIndex < 0 || vertexIndex >= n)
+            {
+                error = "顶点序号无效";
+                return false;
+            }
+
+            if (vertexIndex == 0)
+                return true;
+
+            if (path.IsClosed && n >= 3)
+            {
+                EnsureEdgeLists(path, n);
+                var newVerts = new List<Point>(n);
+                var newKinds = new List<RoiEdgeKind>(n);
+                var newVias = new List<Point?>(n);
+                for (int k = 0; k < n; k++)
+                {
+                    int i = (vertexIndex + k) % n;
+                    newVerts.Add(path.Vertices[i]);
+                    newKinds.Add(path.EdgeKinds[i]);
+                    newVias.Add(i < path.ArcVia.Count ? path.ArcVia[i] : null);
+                }
+
+                path.Vertices.Clear();
+                path.Vertices.AddRange(newVerts);
+                path.EdgeKinds.Clear();
+                path.EdgeKinds.AddRange(newKinds);
+                path.ArcVia.Clear();
+                path.ArcVia.AddRange(newVias);
+                return true;
+            }
+
+            if (vertexIndex != n - 1)
+            {
+                error = "开放轨迹只能把首端或末端设为起点；选末端会反转整条轨迹";
+                return false;
+            }
+
+            return TryReverseOpenPath(path, out error);
+        }
+
+        /// <summary>反转开放路径的顶点与边顺序（末端变为起点）。</summary>
+        public static bool TryReverseOpenPath(RoiContourPath path, out string error)
+        {
+            error = "";
+            if (path == null || path.IsClosed)
+            {
+                error = "仅开放路径可反转";
+                return false;
+            }
+
+            int n = path.VertexCount;
+            if (n < 2)
+            {
+                error = "顶点数不足";
+                return false;
+            }
+
+            int edges = n - 1;
+            EnsureEdgeLists(path, edges);
+            path.Vertices.Reverse();
+
+            var newKinds = new List<RoiEdgeKind>(edges);
+            var newVias = new List<Point?>(edges);
+            for (int i = edges - 1; i >= 0; i--)
+            {
+                newKinds.Add(path.EdgeKinds[i]);
+                newVias.Add(i < path.ArcVia.Count ? path.ArcVia[i] : null);
+            }
+
+            path.EdgeKinds.Clear();
+            path.EdgeKinds.AddRange(newKinds);
+            path.ArcVia.Clear();
+            path.ArcVia.AddRange(newVias);
+            return true;
+        }
+
         public static void GetEdgeEndpoints(RoiContourPath path, int edgeIndex, out Point start, out Point end)
         {
             int n = path.VertexCount;

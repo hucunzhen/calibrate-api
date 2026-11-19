@@ -75,12 +75,10 @@
                         <WrapPanel Grid.Row="1" Margin="0,0,0,6">
                             <TextBlock Text="形状" Width="40" VerticalAlignment="Center" Foreground="#90A4AE" FontSize="11" Margin="0,0,8,4"/>
                             <RadioButton x:Name="RbRotatedRectMode" Content="矩形" GroupName="DrawMode"
-                                         Visibility="Collapsed"
                                          Foreground="#CCC" VerticalAlignment="Center" Margin="0,0,6,4" Padding="8,4"
                                          MinHeight="32" Checked="DrawMode_Changed"
                                          ToolTip="矩形 ROI。无 ROI 时在图上按下拖到对角松开即可画出（与圆形相同）；已有 ROI 时点图或「参数…」改中心、宽高、角度。角度 0 为轴对齐。"/>
                             <RadioButton x:Name="RbCircleMode" Content="圆形" GroupName="DrawMode"
-                                         Visibility="Collapsed"
                                          Foreground="#CCC" VerticalAlignment="Center" Margin="0,0,6,4" Padding="8,4"
                                          MinHeight="32" Checked="DrawMode_Changed"
                                          ToolTip="圆孔/外圆 ROI。无 ROI 时按下圆心拖半径松开即可画出；已有 ROI 时点图或「参数…」改圆心、半径。"/>
