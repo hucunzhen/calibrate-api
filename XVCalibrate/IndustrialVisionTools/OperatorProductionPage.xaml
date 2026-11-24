@@ -9,6 +9,7 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
             <RowDefinition Height="Auto"/>
         </Grid.RowDefinitions>
@@ -41,7 +42,9 @@
             </Grid>
         </Border>
 
-        <UniformGrid Grid.Row="2" Columns="2" Rows="2" Margin="0,0,0,20">
+        <!-- Auto 行：大屏不把按钮区拉满，剩余高度留给下方空白/提示 -->
+        <UniformGrid Grid.Row="2" Columns="2" Rows="2" Margin="0,0,0,20"
+                     MaxWidth="720" HorizontalAlignment="Left">
             <Button x:Name="BtnStartVision" Content="启动视觉流程" Margin="0,0,12,12"
                     FontSize="20" FontWeight="SemiBold" Height="100"
                     Style="{StaticResource IndustrialToolbarPrimaryButton}"
@@ -51,7 +54,7 @@
                     FontSize="20" FontWeight="SemiBold" Height="100"
                     Style="{StaticResource IndustrialToolbarButton}"
                     Click="BtnStopVision_Click"
-                    ToolTip="请求停止本轮视觉流程，并发送 PLC 急停（Estop=ON）。"/>
+                    ToolTip="请求停止本轮视觉流程（不写 PLC 急停）。"/>
             <Button x:Name="BtnPlcStatus" Content="PLC 状态" Margin="0,12,12,0"
                     FontSize="18" Height="80"
                     Style="{StaticResource IndustrialToolbarButton}"
@@ -64,7 +67,10 @@
                     ToolTip="查看量产异常与复位说明（弹窗）。&#10;本按钮不执行 PLC 复位；异常请联系视觉工程师。"/>
         </UniformGrid>
 
-        <Border Grid.Row="3" Background="{StaticResource Ui.StatusBarBg}" CornerRadius="6" Padding="12,10"
+        <!-- 大屏剩余高度留白，避免按钮区被 * 行拉高 -->
+        <Border Grid.Row="3" Background="Transparent"/>
+
+        <Border Grid.Row="4" Background="{StaticResource Ui.StatusBarBg}" CornerRadius="6" Padding="12,10"
                 ToolTip="最近一次量产页操作或视觉流程执行的简要状态。">
             <TextBlock x:Name="TxtRunStatus" Text="就绪" Foreground="{StaticResource Ui.LogConsoleFg}"
                        FontFamily="Consolas" FontSize="13" TextWrapping="Wrap"/>

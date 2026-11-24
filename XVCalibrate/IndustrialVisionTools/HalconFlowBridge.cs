@@ -1566,9 +1566,24 @@ namespace CalibOperatorCLI_Example
             if (pts == null || pts.Length < 2)
                 return pts ?? Array.Empty<Point2D>();
 
+            double peri = 0;
+            int segs = 0;
+            for (int i = 1; i < pts.Length; i++)
+            {
+                double dx0 = pts[i].X - pts[i - 1].X;
+                double dy0 = pts[i].Y - pts[i - 1].Y;
+                double len = Math.Sqrt(dx0 * dx0 + dy0 * dy0);
+                if (len < 1e-12)
+                    continue;
+                peri += len;
+                segs++;
+            }
+
+            double avgSeg = segs > 0 ? peri / segs : 1.0;
+            double tol = Math.Max(1.0, Math.Min(avgSeg * 2.5, peri * 0.08));
             double dx = pts[0].X - pts[^1].X;
             double dy = pts[0].Y - pts[^1].Y;
-            if (dx * dx + dy * dy > 1e-12 || pts.Length <= 3)
+            if (dx * dx + dy * dy > tol * tol || pts.Length <= 3)
                 return pts;
 
             var ring = new Point2D[pts.Length - 1];

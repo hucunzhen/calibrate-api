@@ -153,19 +153,53 @@ namespace CalibOperatorCLI_Example
             if (pts == null || pts.Length < 2 || trimPx <= 0)
                 return pts ?? Array.Empty<Point2D>();
 
-            double total = PolylineLength(pts, closed);
+            // 「闭合轮廓」勾选时，若首尾开口很大（开放 U/胶路线），不能伪造闭合边再裁：
+            // 否则终点裁剪会先吃掉开口弦，真实终点几乎不动，再被 EnsureClosed 强行连回起点。
+            bool treatClosed = closed && pts.Length >= 3 && LooksClosedForTrim(pts);
+
+            double total = PolylineLength(pts, treatClosed);
             if (trimPx * 2 >= total * 0.95)
                 return new[] { pts[pts.Length / 2] };
 
             var open = pts.ToList();
-            if (closed && open.Count > 2)
+            if (treatClosed)
             {
+                if (Dist(open[0], open[^1]) <= ClosedEndpointTolPx)
+                    open.RemoveAt(open.Count - 1);
+                if (open.Count < 3)
+                    return TrimOpenEnds(open, trimPx).ToArray();
+
                 open.Add(open[0]);
                 var trimmed = TrimOpenEnds(open, trimPx);
                 return HalconFlowBridge.EnsureClosedContourPoints(trimmed.ToArray());
             }
 
             return TrimOpenEnds(open, trimPx).ToArray();
+        }
+
+        const double ClosedEndpointTolPx = 0.5;
+
+        /// <summary>
+        /// 首尾已重合（或仅采样缺口）才按闭合缝裁；开放 U/胶路线开口大，即使勾了「闭合」也走开折线双端裁。
+        /// </summary>
+        static bool LooksClosedForTrim(Point2D[] pts, double nearTolPx = 2.0)
+        {
+            if (pts == null || pts.Length < 3)
+                return false;
+
+            double gap = Dist(pts[0], pts[^1]);
+            if (gap <= nearTolPx)
+                return true;
+
+            double peri = 0;
+            for (int i = 1; i < pts.Length; i++)
+                peri += Dist(pts[i - 1], pts[i]);
+            if (peri < 1e-6)
+                return false;
+
+            double avgSeg = peri / (pts.Length - 1);
+            // 仅允许「采样闭合缺口」，不允许把开放轮廓的大口当成闭合边
+            return gap <= Math.Max(nearTolPx, avgSeg * 2.5) && gap <= peri * 0.08;
         }
 
         private static List<Point2D> TrimOpenEnds(List<Point2D> pts, double trimPx)

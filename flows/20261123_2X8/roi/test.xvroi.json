@@ -1,0 +1,246 @@
+{
+  "Version": 2,
+  "CoordinateUnit": "mm",
+  "NinePointCalibrationPath": "D:\\work\\calibrate-api\\flows\\20261028\\models\\calibration_nine_point.json",
+  "PreserveRoiAngle": true,
+  "ImagePath": "D:\\work\\calibrate-api\\flows\\20261028\\flow_output.bmp",
+  "ImageWidth": 2592,
+  "ImageHeight": 1944,
+  "RoiMode": "opentrajectories",
+  "RoiRectX": 0,
+  "RoiRectY": 0,
+  "RoiRectW": 0,
+  "RoiRectH": 0,
+  "RotRectCenterX": 0,
+  "RotRectCenterY": 0,
+  "RotRectWidth": 0,
+  "RotRectHeight": 0,
+  "RotRectAngleDeg": 0,
+  "CircleCenterX": 0,
+  "CircleCenterY": 0,
+  "CircleRadius": 0,
+  "OpenTrajectoryPaths": [
+    {
+      "VertexXs": [
+        445.2047265229751,
+        441.2047265229751,
+        441.2047265229751,
+        445.2047265229751,
+        477.0047265229751,
+        481.0047265229751,
+        481.00472652297043,
+        477.00472652297043,
+        445.2047265229704
+      ],
+      "VertexYs": [
+        125.23157066567994,
+        125.23157066567994,
+        119.23157066567994,
+        119.23157066568305,
+        119.23157066570779,
+        119.2315706657109,
+        125.2315706657109,
+        125.23157066571045,
+        125.23157066567994
+      ],
+      "EdgeKinds": [
+        "Line",
+        "Arc",
+        "Line",
+        "Line",
+        "Line",
+        "Arc",
+        "Line",
+        "Line"
+      ],
+      "ArcViaXs": [
+        null,
+        438.2047265229751,
+        null,
+        null,
+        null,
+        484.00472652297276,
+        null,
+        null
+      ],
+      "ArcViaYs": [
+        null,
+        122.23157066567994,
+        null,
+        null,
+        null,
+        122.23157066571324,
+        null,
+        null
+      ],
+      "IsClosed": false
+    }
+  ],
+  "OpenTrajectoryNames": [
+    "\u8F68\u8FF9 1"
+  ],
+  "OpenTrajectoryConnectors": [],
+  "OpenTrajectoryUndo": [
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": true,
+      "VertexX": 445.2047265229751,
+      "VertexY": 125.23157066567994,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 441.2047265229751,
+      "VertexY": 125.23157066567994,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 441.2047265229751,
+      "VertexY": 119.23157066567994,
+      "EdgeKind": "Arc",
+      "ArcViaX": 438.2047265229751,
+      "ArcViaY": 122.23157066567994,
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 445.2047265229751,
+      "VertexY": 119.23157066568305,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 477.0047265229751,
+      "VertexY": 119.23157066570779,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 481.0047265229751,
+      "VertexY": 119.2315706657109,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 481.00472652297043,
+      "VertexY": 125.2315706657109,
+      "EdgeKind": "Arc",
+      "ArcViaX": 484.00472652297276,
+      "ArcViaY": 122.23157066571324,
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 477.00472652297043,
+      "VertexY": 125.23157066571045,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "PathVertex",
+      "IsFirstVertex": false,
+      "VertexX": 445.2047265229704,
+      "VertexY": 125.23157066567994,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0
+    },
+    {
+      "Kind": "FinishEntry",
+      "IsFirstVertex": false,
+      "VertexX": 0,
+      "VertexY": 0,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0,
+      "FinishedName": "\u8F68\u8FF9 1",
+      "FinishedPath": {
+        "VertexXs": [
+          445.2047265229751,
+          441.2047265229751,
+          441.2047265229751,
+          445.2047265229751,
+          477.0047265229751,
+          481.0047265229751,
+          481.00472652297043,
+          477.00472652297043,
+          445.2047265229704
+        ],
+        "VertexYs": [
+          125.23157066567994,
+          125.23157066567994,
+          119.23157066567994,
+          119.23157066568305,
+          119.23157066570779,
+          119.2315706657109,
+          125.2315706657109,
+          125.23157066571045,
+          125.23157066567994
+        ],
+        "EdgeKinds": [
+          "Line",
+          "Arc",
+          "Line",
+          "Line",
+          "Line",
+          "Arc",
+          "Line",
+          "Line"
+        ],
+        "ArcViaXs": [
+          null,
+          438.2047265229751,
+          null,
+          null,
+          null,
+          484.00472652297276,
+          null,
+          null
+        ],
+        "ArcViaYs": [
+          null,
+          122.23157066567994,
+          null,
+          null,
+          null,
+          122.23157066571324,
+          null,
+          null
+        ],
+        "IsClosed": false
+      }
+    }
+  ],
+  "OpenTrajectoryRedo": []
+}

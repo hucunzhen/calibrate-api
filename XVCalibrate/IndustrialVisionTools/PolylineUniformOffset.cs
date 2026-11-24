@@ -18,10 +18,118 @@ namespace CalibOperatorCLI_Example
             if (pts == null || pts.Length < 2 || Math.Abs(distance) < 1e-12)
                 return pts ?? Array.Empty<Point2D>();
 
-            if (closed && pts.Length >= 3)
+            // 以几何「是否围成一圈」为准，不盲从 closed，也不靠找闭合点：
+            // - 围合面积足够且首尾缺口相对周长不大 → 闭合外扩
+            // - 开口 U / 开折线 → 开折线侧移
+            if (WillUseClosedOffset(pts, closed))
                 return OffsetClosed(pts, distance);
 
             return OffsetOpen(pts, distance);
+        }
+
+        /// <summary>实际走闭合环偏移（轨迹围起来时忽略 closed 参数）。</summary>
+        public static bool WillUseClosedOffset(Point2D[]? pts, bool closedFlag)
+        {
+            _ = closedFlag;
+            return pts != null && pts.Length >= 3 && LooksClosedRing(pts);
+        }
+
+        /// <summary>供 _offset_diag 使用：接缝、周长、有向面积、是否按闭合处理。</summary>
+        public static OffsetRouteInfo InspectRoute(Point2D[]? pts, bool closedFlag)
+        {
+            var info = new OffsetRouteInfo
+            {
+                ClosedParam = closedFlag,
+                PointCount = pts?.Length ?? 0
+            };
+            if (pts == null || pts.Length < 2)
+            {
+                info.Route = "empty";
+                return info;
+            }
+
+            info.SeamGap = Dist(pts[0], pts[^1]);
+            var ring = PrepareClosedRing(pts);
+            info.Perimeter = PerimeterClosed(ring);
+            info.CloseAtIndex = -1;
+            info.OverrunTailCount = 0;
+            info.LooksClosed = pts.Length >= 3 && LooksClosedRing(pts);
+            info.UseClosedOffset = WillUseClosedOffset(pts, closedFlag);
+            info.Route = info.UseClosedOffset ? "OffsetClosed" : "OffsetOpen";
+            if (ring.Length >= 3)
+                info.SignedArea = SignedArea(ring);
+            info.BBox = ComputeBBox(pts);
+            return info;
+        }
+
+        public sealed class OffsetRouteInfo
+        {
+            public string Route { get; set; } = "";
+            public bool ClosedParam { get; set; }
+            public bool LooksClosed { get; set; }
+            public bool UseClosedOffset { get; set; }
+            public int PointCount { get; set; }
+            public double SeamGap { get; set; }
+            public double Perimeter { get; set; }
+            public double SignedArea { get; set; }
+            /// <summary>已废弃：闭合不再靠找闭合点；恒为 -1。</summary>
+            public int CloseAtIndex { get; set; } = -1;
+            /// <summary>已废弃：超程/收尾不归外扩处理；恒为 0。</summary>
+            public int OverrunTailCount { get; set; }
+            public (double MinX, double MaxX, double MinY, double MaxY) BBox { get; set; }
+        }
+
+        static (double MinX, double MaxX, double MinY, double MaxY) ComputeBBox(Point2D[] pts)
+        {
+            double minX = double.PositiveInfinity, maxX = double.NegativeInfinity;
+            double minY = double.PositiveInfinity, maxY = double.NegativeInfinity;
+            foreach (var p in pts)
+            {
+                if (p.X < minX) minX = p.X;
+                if (p.X > maxX) maxX = p.X;
+                if (p.Y < minY) minY = p.Y;
+                if (p.Y > maxY) maxY = p.Y;
+            }
+
+            return (minX, maxX, minY, maxY);
+        }
+
+        /// <summary>
+        /// 轨迹是否围成一圈：有明显围合面积，且首尾缺口相对周长不大。
+        /// 不靠「找闭合点」；开口 U（缺口大）不算围起来。超程/收尾应在外扩之后由世界轨迹偏置做。
+        /// </summary>
+        public static bool LooksClosedRing(Point2D[] pts, double nearTol = 1.0)
+        {
+            if (pts == null || pts.Length < 3)
+                return false;
+
+            var ring = PrepareClosedRing(pts);
+            if (ring.Length < 3)
+                return false;
+
+            double peri = PerimeterClosed(ring);
+            if (peri < 1e-9)
+                return false;
+
+            double area = Math.Abs(SignedArea(ring));
+            // 等周比过低 ≈ 细开折线/几乎共线
+            if (area < peri * peri * 0.008)
+                return false;
+
+            double gap = Dist(pts[0], pts[^1]);
+            // 首尾缺口过大（开口 U / 已挂超程）→ 开折线；采样缺口/浮点差仍算围起来
+            double gapTol = Math.Max(Math.Max(nearTol, 1.0), peri * 0.08);
+            if (gap > gapTol)
+                return false;
+
+            return true;
+        }
+
+        /// <summary>兼容旧调用：不再用于外扩路由；恒返回 -1。</summary>
+        public static int FindLoopCloseIndex(Point2D[] pts)
+        {
+            _ = pts;
+            return -1;
         }
 
         public static CalibPoint3D[] Offset3D(CalibPoint3D[] pts, double distance, bool closed)
@@ -70,31 +178,100 @@ namespace CalibOperatorCLI_Example
             var result = new Point2D[n];
             for (int i = 0; i < n; i++)
             {
-                int im = (i - 1 + n) % n;
-                int ip = (i + 1) % n;
+                // 零长边不删点（避免 N→N-1），法向改取相邻非退化顶点；首尾环绕
+                int im = FindPrevNonDegenerate(ring, i);
+                int ip = FindNextNonDegenerate(ring, i);
                 result[i] = OffsetVertex(ring[im], ring[i], ring[ip], d);
             }
 
-            return result;
+            // 补回起点，保证外扩结果首尾重合（输入可有采样缺口）
+            var outList = new List<Point2D>(n + 1);
+            for (int i = 0; i < n; i++)
+                outList.Add(result[i]);
+            outList.Add(result[0]);
+            return outList.ToArray();
         }
 
-        /// <summary>去掉末尾与起点重合的闭合点，避免退化边导致某一侧偏移异常。</summary>
+        /// <summary>诊断用：整环去零长重复点，避免 mid_edge 统计噪声。</summary>
+        public static Point2D[] TrimToClosedRingForDiag(Point2D[] pts)
+            => CollapseNearDuplicateVertices(PrepareClosedRing(pts), 1e-9);
+
+        /// <summary>
+        /// 整条轨迹当环：若首尾缺口小（闭合拷贝/采样缺口），去掉末点，由环绕边封口。
+        /// 只看首尾，不找中途闭合点，不剥超程尾巴。
+        /// </summary>
         static Point2D[] PrepareClosedRing(Point2D[] pts)
+        {
+            if (pts == null || pts.Length < 4)
+                return pts ?? Array.Empty<Point2D>();
+
+            double gap = Dist(pts[0], pts[^1]);
+            double periOpen = 0;
+            for (int i = 1; i < pts.Length; i++)
+                periOpen += Dist(pts[i - 1], pts[i]);
+            // 与 LooksClosedRing 首尾缺口同量级：0.4mm 采样缺口剥掉；超程拉大的 seam 不剥
+            double stripTol = Math.Max(1e-3, Math.Max(1.0, periOpen * 0.08));
+            if (gap > stripTol)
+                return pts;
+
+            var ring = new Point2D[pts.Length - 1];
+            Array.Copy(pts, ring, ring.Length);
+            return ring;
+        }
+
+        static double PerimeterClosed(Point2D[] ring)
+        {
+            if (ring == null || ring.Length < 2)
+                return 0;
+            double peri = 0;
+            for (int i = 0; i < ring.Length; i++)
+                peri += Dist(ring[i], ring[(i + 1) % ring.Length]);
+            return peri;
+        }
+
+        /// <summary>去掉连续重合顶点（零长边）。仅诊断用；偏移本体不塌点。</summary>
+        static Point2D[] CollapseNearDuplicateVertices(Point2D[] pts, double tol)
         {
             if (pts == null || pts.Length < 2)
                 return pts ?? Array.Empty<Point2D>();
 
-            double dx = pts[0].X - pts[^1].X;
-            double dy = pts[0].Y - pts[^1].Y;
-            if (dx * dx + dy * dy > 1e-12)
-                return pts;
+            var list = new List<Point2D>(pts.Length) { pts[0] };
+            for (int i = 1; i < pts.Length; i++)
+            {
+                if (Dist(list[^1], pts[i]) > tol)
+                    list.Add(pts[i]);
+            }
 
-            if (pts.Length <= 3)
-                return pts;
+            if (list.Count >= 3 && Dist(list[0], list[^1]) <= tol)
+                list.RemoveAt(list.Count - 1);
 
-            var ring = new Point2D[pts.Length - 1];
-            Array.Copy(pts, ring, pts.Length - 1);
-            return ring;
+            return list.Count >= 2 ? list.ToArray() : pts;
+        }
+
+        static int FindPrevNonDegenerate(Point2D[] ring, int i)
+        {
+            int n = ring.Length;
+            for (int k = 1; k < n; k++)
+            {
+                int j = (i - k + n) % n;
+                if (Dist(ring[j], ring[i]) > 1e-12)
+                    return j;
+            }
+
+            return (i - 1 + n) % n;
+        }
+
+        static int FindNextNonDegenerate(Point2D[] ring, int i)
+        {
+            int n = ring.Length;
+            for (int k = 1; k < n; k++)
+            {
+                int j = (i + k) % n;
+                if (Dist(ring[i], ring[j]) > 1e-12)
+                    return j;
+            }
+
+            return (i + 1) % n;
         }
 
         static Point2D[] OffsetOpen(Point2D[] pts, double d)

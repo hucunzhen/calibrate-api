@@ -19,7 +19,7 @@
     </Page.Resources>
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="400"/>
+            <ColumnDefinition Width="360" MinWidth="300" MaxWidth="400"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
 
@@ -29,7 +29,7 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" MinWidth="240"/>
                     <ColumnDefinition Width="6"/>
-                    <ColumnDefinition Width="320" MinWidth="260"/>
+                    <ColumnDefinition Width="300" MinWidth="240" MaxWidth="340"/>
                 </Grid.ColumnDefinitions>
 
                 <Grid Grid.Column="0" Margin="8,8,8,8">
@@ -893,8 +893,8 @@
                             <TextBlock Grid.Column="0" Text="最短周长" VerticalAlignment="Center"/>
                             <TextBox x:Name="TxtTrimMinLength" Grid.Column="1" Text="20" Height="24" VerticalContentAlignment="Center"/>
                         </Grid>
-                        <CheckBox x:Name="ChkTrimClosed" Content="闭合轮廓" IsChecked="True" Foreground="#CCC" Margin="0,2,0,6"
-                                  ToolTip="闭合外形（矩形/圆/封闭多边形）请勾选。开放轨迹、胶路线不要勾，否则会强行把头尾连上。"/>
+                        <CheckBox x:Name="ChkTrimClosed" Content="闭合轮廓" IsChecked="False" Foreground="#CCC" Margin="0,2,0,6"
+                                  ToolTip="闭合外形（矩形/圆/封闭多边形）请勾选。开放轨迹、胶路线不要勾；误勾时裁首尾也会按开口自动当开折线处理，避免终点裁到假闭合边上。"/>
                         <StackPanel Orientation="Horizontal">
                             <Button x:Name="BtnApplyTrim" Content="应用修剪" Width="90" Height="28" Margin="0,0,8,0" Click="BtnApplyTrim_Click"/>
                             <Button x:Name="BtnResetContours" Content="清除修剪" Width="90" Height="28" Click="BtnResetContours_Click"/>

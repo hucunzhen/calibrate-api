@@ -50,7 +50,16 @@ namespace FlowSmokeTests
                 return 1;
             }
 
-            Console.WriteLine($"OK points canvas {bmp.Width}x{bmp.Height} NiceStep(100)=20 barIds={labeled.Width}x{labeled.Height}");
+            using var indexed = PointsCanvasRenderer.Render(
+                pts, null, null, "single", null, 1.2f, 3f, null, 800, 600,
+                drawBarIdLabels: false, drawPointIndices: true);
+            if (indexed.Width < 200 || indexed.Height < 160)
+            {
+                Console.Error.WriteLine($"FAIL: point-index canvas {indexed.Width}x{indexed.Height}");
+                return 1;
+            }
+
+            Console.WriteLine($"OK points canvas {bmp.Width}x{bmp.Height} NiceStep(100)=20 barIds={labeled.Width}x{labeled.Height} idx={indexed.Width}x{indexed.Height}");
             return 0;
         }
     }

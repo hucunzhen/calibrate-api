@@ -1070,7 +1070,7 @@ namespace CalibOperatorCLI_Example
                 Log($"[PLC] 急停 {detail}");
         }
 
-        /// <summary>置位/复位急停线圈（流程停止时会置 ON）。PLC 页未连接时返回 false。</summary>
+        /// <summary>置位/复位急停线圈（仅 PLC 页按钮；流程运行/停止不再调用）。PLC 页未连接时返回 false。</summary>
         public bool TrySetEstop(bool on, out string detail)
         {
             detail = "";

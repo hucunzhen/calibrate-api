@@ -8,7 +8,7 @@
         MinWidth="560"
         MinHeight="320"
         MaxWidth="980"
-        MaxHeight="780"
+        MaxHeight="720"
         Background="#252526"
         Foreground="White"
         ShowInTaskbar="True">

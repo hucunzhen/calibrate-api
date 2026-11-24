@@ -57,6 +57,7 @@ namespace CalibOperatorCLI_Example
         protected override void OnStartup(StartupEventArgs e)
         {
             base.OnStartup(e);
+            DialogWindowFit.EnsureRegistered();
             AppRunLog.BeginSession("OnStartup");
             HookCrashLogging();
             AppRunLog.Info($"args=[{string.Join(" ", e.Args ?? Array.Empty<string>())}]");

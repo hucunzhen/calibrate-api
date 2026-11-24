@@ -23,7 +23,8 @@ namespace CalibOperatorCLI_Example
             Func<int, Color>? seriesColor,
             int targetW = 1280,
             int targetH = 900,
-            bool drawBarIdLabels = false)
+            bool drawBarIdLabels = false,
+            bool drawPointIndices = false)
         {
             CollectBounds(points, xld, out double minX, out double maxX, out double minY, out double maxY, out int nPts, out int nXld);
             if (nPts == 0 && nXld == 0)
@@ -65,11 +66,28 @@ namespace CalibOperatorCLI_Example
             if (points != null && points.Length >= 2)
                 DrawPolylines(g, points, barIds, seriesIds, pointLineJoinMode, seriesColor, stroke, Map);
 
-            if (dotRadius >= 0.5f && points != null)
-                DrawDots(g, points, seriesIds, seriesColor, stroke, dotRadius, Map);
+            float drawDotR = dotRadius >= 0.5f ? dotRadius : (drawPointIndices ? 2.5f : 0f);
+            if (drawDotR >= 0.5f && points != null)
+                DrawDots(g, points, seriesIds, seriesColor, stroke, drawDotR, Map);
 
             if (xld != null && xld.ContourCount > 0)
                 DrawXld(g, xld, stroke, Map);
+
+            if (points != null && points.Length > 0 && (drawDotR >= 0.5f || drawPointIndices))
+            {
+                DisplayTrajectoryEndpointMarkers.DrawMarkers(
+                    g, points, drawDotR >= 0.5f ? drawDotR : 3f, stroke, bmpW, bmpH, Map, barIds);
+            }
+
+            if (drawPointIndices && points != null && points.Length > 0)
+            {
+                DisplayPointIndexOverlay.Draw(
+                    g, points, bmpW, bmpH, Map, seriesIds,
+                    seriesColor != null && seriesIds != null && seriesIds.Length == points.Length
+                        ? seriesColor
+                        : null,
+                    barIds);
+            }
 
             if (drawBarIdLabels)
                 DisplayBarIdOverlay.Draw(g, points ?? Array.Empty<Point2D>(), barIds, bmpW, bmpH, Map);

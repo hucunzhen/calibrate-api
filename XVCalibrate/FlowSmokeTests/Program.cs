@@ -70,6 +70,12 @@ namespace FlowSmokeTests
                     return WorldTrajectoryOffsetSmokeTest.Run();
                 }
 
+                if (args[i] == "--open-tip-inset")
+                {
+                    Console.WriteLine("=== OpenTipInsetSmokeTest ===");
+                    return OpenTipInsetSmokeTest.Run();
+                }
+
                 if (args[i] == "--points-canvas")
                 {
                     Console.WriteLine("=== PointsCanvasRendererSmokeTest ===");

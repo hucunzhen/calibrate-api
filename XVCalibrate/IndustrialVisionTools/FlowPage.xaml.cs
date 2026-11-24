@@ -150,6 +150,37 @@ namespace CalibOperatorCLI_Example
             public Window Window { get; init; } = null!;
             public System.Windows.Controls.Image ImageCtrl { get; init; } = null!;
             public Action<int, int>? FitToSize { get; init; }
+            public CheckBox? ChkShowDots { get; set; }
+            public CheckBox? ChkShowIndices { get; set; }
+            public StackPanel? OverlayToolbar { get; set; }
+            public LivePreviewPointOverlay? PointOverlay { get; set; }
+            public Action? RebuildOverlay { get; set; }
+        }
+
+        /// <summary>预览窗「点 / 标号」开关用的叠加数据（底图不含点与序号）。</summary>
+        private sealed class LivePreviewPointOverlay : IDisposable
+        {
+            public System.Drawing.Bitmap? Underlay;
+            public Point2D[]? Points;
+            public int[]? SeriesIds;
+            public int[]? BarIds;
+            public float Stroke = 1.8f;
+            public float DotRadius = 3f;
+
+            public bool CanvasMode;
+            public Point2D[]? CanvasPts;
+            public int[]? CanvasBarIds;
+            public int[]? CanvasSeriesIds;
+            public string? JoinMode;
+            public HalconXldContourBundle? Xld;
+            public float CanvasStroke = 1.2f;
+            public bool DrawBarLabels;
+
+            public void Dispose()
+            {
+                Underlay?.Dispose();
+                Underlay = null;
+            }
         }
 
         /// <summary>连线快捷预览等非「显示图像」算子共用同一窗口。</summary>
@@ -2454,6 +2485,7 @@ namespace CalibOperatorCLI_Example
                 Padding = new Thickness(10)
             };
             win.Content = tb;
+            DialogWindowFit.Clamp(win);
             win.Show();
         }
 
@@ -3632,21 +3664,36 @@ namespace CalibOperatorCLI_Example
             return left;
         }
 
+        /// <summary>点到线段距离（投影限制在 [a,b] 上）。旧实现 t&gt;1 时落到无限直线，mid_edge 会被算成接近 0。</summary>
         private static double PointLineDistance(Point2D p, Point2D a, Point2D b)
         {
             double vx = b.X - a.X;
             double vy = b.Y - a.Y;
+            double c2 = vx * vx + vy * vy;
+            if (c2 <= 1e-18)
+            {
+                double dx0 = p.X - a.X;
+                double dy0 = p.Y - a.Y;
+                return Math.Sqrt(dx0 * dx0 + dy0 * dy0);
+            }
+
             double wx = p.X - a.X;
             double wy = p.Y - a.Y;
+            double t = (vx * wx + vy * wy) / c2;
+            if (t <= 0)
+            {
+                double dxA = p.X - a.X;
+                double dyA = p.Y - a.Y;
+                return Math.Sqrt(dxA * dxA + dyA * dyA);
+            }
 
-            double c1 = vx * wx + vy * wy;
-            if (c1 <= 0) return Math.Sqrt(wx * wx + wy * wy);
+            if (t >= 1)
+            {
+                double dxB = p.X - b.X;
+                double dyB = p.Y - b.Y;
+                return Math.Sqrt(dxB * dxB + dyB * dyB);
+            }
 
-            double c2 = vx * vx + vy * vy;
-            if (c2 <= 1e-9)
-                return Math.Sqrt((p.X - a.X) * (p.X - a.X) + (p.Y - a.Y) * (p.Y - a.Y));
-
-            double t = c1 / c2;
             double px = a.X + t * vx;
             double py = a.Y + t * vy;
             double dx = p.X - px;
@@ -3840,10 +3887,18 @@ namespace CalibOperatorCLI_Example
             out Point2D[] outPts,
             out int[] outBarIds)
         {
-            if (barIds == null || barIds.Length != pts.Length)
+            // 整段已围成一圈：按条拆开会变成开折线（LeftNormal≈内缩），必须整环外扩
+            if (barIds == null || barIds.Length != pts.Length
+                || PolylineUniformOffset.LooksClosedRing(pts))
             {
                 outPts = HalconFlowBridge.OffsetPointPolylineHalcon(pts, distance, halconMode, closed);
                 outBarIds = new int[outPts.Length];
+                if (barIds != null && barIds.Length == pts.Length)
+                {
+                    for (int i = 0; i < outBarIds.Length; i++)
+                        outBarIds[i] = barIds[Math.Min(i, barIds.Length - 1)];
+                }
+
                 return;
             }
 
@@ -3857,7 +3912,8 @@ namespace CalibOperatorCLI_Example
                     continue;
 
                 int barId = gi < segBarIds.Count ? segBarIds[gi] : gi;
-                bool segClosed = closed && seg.Length >= 3;
+                // 每段也按几何围合判定，不盲从 closed 参数
+                bool segClosed = PolylineUniformOffset.WillUseClosedOffset(seg, closed);
                 var off = HalconFlowBridge.OffsetPointPolylineHalcon(seg, distance, halconMode, segClosed);
                 foreach (var p in off)
                 {
@@ -3881,13 +3937,17 @@ namespace CalibOperatorCLI_Example
             Point2D[] dst,
             int[]? dstBars,
             string? compositeInnerFlowBaseDir,
-            IReadOnlyDictionary<string, string>? nodeParams = null)
+            IReadOnlyDictionary<string, string>? nodeParams = null,
+            string inputKind = "In")
         {
-            // 默认关闭：每轮外扩都会 O(n) 距离扫描 + 写盘，产线 20 轮可白烧数百毫秒～数秒。
-            // 打开：节点 dumpDiag=true，或环境变量 FLOW_OFFSET_DIAG=1。
-            bool dumpDiag = TryParseBoolConfig(nodeParams?.GetValueOrDefault("dumpDiag"), false)
-                || string.Equals(Environment.GetEnvironmentVariable("FLOW_OFFSET_DIAG")?.Trim(), "1", StringComparison.Ordinal)
-                || string.Equals(Environment.GetEnvironmentVariable("FLOW_OFFSET_DIAG")?.Trim(), "true", StringComparison.OrdinalIgnoreCase);
+            // 默认 true（算子 dumpDiag）；可用节点 false 或 FLOW_OFFSET_DIAG=0 关闭。
+            string? envDiag = Environment.GetEnvironmentVariable("FLOW_OFFSET_DIAG")?.Trim();
+            bool envForceOff = string.Equals(envDiag, "0", StringComparison.Ordinal)
+                || string.Equals(envDiag, "false", StringComparison.OrdinalIgnoreCase);
+            bool envForceOn = string.Equals(envDiag, "1", StringComparison.Ordinal)
+                || string.Equals(envDiag, "true", StringComparison.OrdinalIgnoreCase);
+            bool dumpDiag = !envForceOff && (envForceOn
+                || TryParseBoolConfig(nodeParams?.GetValueOrDefault("dumpDiag"), true));
             if (!dumpDiag)
                 return;
 
@@ -3901,6 +3961,13 @@ namespace CalibOperatorCLI_Example
                 if (string.IsNullOrWhiteSpace(dir))
                     dir = System.IO.Path.GetTempPath();
 
+                var route = PolylineUniformOffset.InspectRoute(src, closed);
+                // 剥超程后的闭合环：mid-edge / 距离应对此测量，避免假接缝弦把 mean 拉垮
+                Point2D[] srcRing = route.UseClosedOffset
+                    ? PolylineUniformOffset.TrimToClosedRingForDiag(src)
+                    : src;
+                bool distClosed = route.UseClosedOffset || closed;
+
                 double absD = Math.Abs(offsetDist);
                 double nearTol = Math.Max(0.35, absD * 0.25);
                 var bad = new List<(int i, double dist, double x, double y, int bar)>();
@@ -3908,7 +3975,7 @@ namespace CalibOperatorCLI_Example
                 int n = dst.Length;
                 for (int i = 0; i < n; i++)
                 {
-                    double dist = PointToPolylineDistance(dst[i], src, closed);
+                    double dist = PointToPolylineDistance(dst[i], srcRing, distClosed);
                     if (dist < minD) minD = dist;
                     if (dist > maxD) maxD = dist;
                     sumD += dist;
@@ -3917,15 +3984,15 @@ namespace CalibOperatorCLI_Example
                         bad.Add((i, dist, dst[i].X, dst[i].Y, bar));
                 }
 
-                // 同源等长时再看顶点位移（HALCON 重采样后通常不等长）
                 int sameLenNear = 0;
+                double maxVertexMove = 0;
                 if (src.Length == dst.Length)
                 {
                     for (int i = 0; i < src.Length; i++)
                     {
-                        double dx = dst[i].X - src[i].X;
-                        double dy = dst[i].Y - src[i].Y;
-                        if (Math.Sqrt(dx * dx + dy * dy) < nearTol)
+                        double move = Dist2D(src[i], dst[i]);
+                        if (move > maxVertexMove) maxVertexMove = move;
+                        if (move < nearTol)
                             sameLenNear++;
                     }
                 }
@@ -3934,30 +4001,93 @@ namespace CalibOperatorCLI_Example
                 if (srcBars != null && srcBars.Length == src.Length)
                     uniqBars = srcBars.Distinct().Count();
 
-                string path = System.IO.Path.Combine(dir!, $"_offset_diag_{nodeId[..Math.Min(8, nodeId.Length)]}.txt");
+                var dstRoute = PolylineUniformOffset.InspectRoute(dst, distClosed);
+                double meanD = n > 0 ? sumD / n : 0;
+                bool underOffset = absD > 1e-9 && meanD < absD * 0.5;
+                // 有超程时 seamGap 大、closedParam 与几何不一致都常见，不算失败
+                bool seamRisk = route.LooksClosed && route.SeamGap > 1e-6 && route.OverrunTailCount == 0
+                    && !route.UseClosedOffset;
+                bool tipRisk = !route.UseClosedOffset && src.Length >= 2
+                    && (Dist2D(src[0], dst.Length > 0 ? dst[0] : src[0]) < nearTol
+                        || Dist2D(src[^1], dst.Length > 0 ? dst[^1] : src[^1]) < nearTol);
+                bool midEdgeOk = true; // 下面算完再填
+
+                string shortId = nodeId.Length <= 8 ? nodeId : nodeId[..8];
+                string path = System.IO.Path.Combine(dir!, $"_offset_diag_{shortId}.txt");
                 var sb = new System.Text.StringBuilder();
+                sb.AppendLine($"utc={DateTime.UtcNow:yyyy-MM-ddTHH:mm:ss.fffZ}");
                 sb.AppendLine($"node={nodeId}");
-                sb.AppendLine($"d={offsetDist:G9} closed={closed} mode={halconMode}");
-                sb.AppendLine($"src={src.Length} dst={dst.Length} srcBars={uniqBars}");
-                sb.AppendLine($"dist_to_src_poly: min={minD:G6} max={maxD:G6} mean={(n > 0 ? sumD / n : 0):G6} expect~{absD:G6}");
-                sb.AppendLine($"near_unmoved_tol={nearTol:G6} count={bad.Count}/{n} sameLenVertexNear={sameLenNear}");
-                int show = Math.Min(bad.Count, 40);
+                sb.AppendLine($"input={inputKind} flow={CurrentFlowFilePath ?? "(none)"}");
+                sb.AppendLine($"d={offsetDist:G9} closedParam={closed} mode={halconMode}");
+                sb.AppendLine(
+                    $"route={route.Route} looksClosed={route.LooksClosed} useClosedOffset={route.UseClosedOffset} seamGap={route.SeamGap:G6} peri={route.Perimeter:G6} signedArea={route.SignedArea:G6} closeAt={route.CloseAtIndex} overrunTail={route.OverrunTailCount}");
+                sb.AppendLine(
+                    $"src={src.Length} srcRing={srcRing.Length} dst={dst.Length} srcBars={uniqBars} srcBBox=[{route.BBox.MinX:G5},{route.BBox.MaxX:G5}]x[{route.BBox.MinY:G5},{route.BBox.MaxY:G5}]");
+                sb.AppendLine(
+                    $"dstBBox=[{dstRoute.BBox.MinX:G5},{dstRoute.BBox.MaxX:G5}]x[{dstRoute.BBox.MinY:G5},{dstRoute.BBox.MaxY:G5}] dstSeamGap={dstRoute.SeamGap:G6} dstCloseAt={dstRoute.CloseAtIndex} dstOverrun={dstRoute.OverrunTailCount}");
+                sb.AppendLine($"dist_to_src_ring: min={minD:G6} max={maxD:G6} mean={meanD:G6} expect~{absD:G6} distClosed={distClosed}");
+                sb.AppendLine($"near_unmoved_tol={nearTol:G6} count={bad.Count}/{n} sameLenVertexNear={sameLenNear} maxVertexMove={maxVertexMove:G6}");
+                sb.AppendLine(
+                    $"flags: underOffset={underOffset} seamRisk={seamRisk} tipRisk={tipRisk} closedParamIgnored={route.ClosedParam != route.UseClosedOffset} (geom wins)");
+
+                AppendEdgeLengthSample(sb, "src", src);
+                AppendEdgeLengthSample(sb, "srcRing", srcRing);
+                AppendEdgeLengthSample(sb, "dst", dst);
+
+                if (route.CloseAtIndex >= 0 && route.CloseAtIndex < src.Length)
+                {
+                    var c = src[route.CloseAtIndex];
+                    sb.AppendLine(
+                        $"closePt src[{route.CloseAtIndex}]=({c.X:G9},{c.Y:G9}) |p0-close|={Dist2D(src[0], c):G6}");
+                }
+
+                if (route.OverrunTailCount > 0 && route.CloseAtIndex >= 0)
+                {
+                    sb.AppendLine($"overrun_tail src (after closeAt={route.CloseAtIndex}):");
+                    for (int i = route.CloseAtIndex + 1; i < src.Length; i++)
+                    {
+                        double along = 0;
+                        for (int k = route.CloseAtIndex + 1; k <= i; k++)
+                            along += Dist2D(src[k - 1], src[k]);
+                        sb.AppendLine($"  src[{i}] along={along:G6} xy=({src[i].X:G9},{src[i].Y:G9})");
+                    }
+
+                    int expectDstOverrun = route.OverrunTailCount;
+                    int dstOverrun = dstRoute.OverrunTailCount;
+                    // 输出在闭合点后再挂超程时，CloseAt 在闭合重复点，尾巴点数应 ≈ expect
+                    sb.AppendLine(
+                        $"overrun_reattach: srcTail={expectDstOverrun} dstOverrun={dstOverrun} dstLen-srcRing={(dst.Length - srcRing.Length)} (expect dst≈srcRing+1+tail if closed+overrun)");
+                }
+
+                AppendPointSample(sb, "src", src, srcBars);
+                AppendPointSample(sb, "srcRing", srcRing, null);
+                AppendPointSample(sb, "dst", dst, dstBars);
+
+                int show = Math.Min(bad.Count, 60);
+                if (show > 0)
+                    sb.AppendLine($"near_unmoved points (first {show}):");
                 for (int k = 0; k < show; k++)
                 {
                     var b = bad[k];
                     sb.AppendLine($"  bad[{k}] i={b.i} bar={b.bar} dist={b.dist:G6} xy=({b.x:G9},{b.y:G9})");
                 }
 
-                // 按条：每条边中点法向距离抽样（用源折线边中点到目标折线）
+                // mid-edge：只用剥超程后的环；统计写回 flags
+                Point2D[] dstRing = dstRoute.UseClosedOffset || Dist2D(dst[0], dst[^1]) < 1.0
+                    ? PolylineUniformOffset.TrimToClosedRingForDiag(dst)
+                    : dst;
+                double midMean = AppendMidEdgeDist(sb, "ring", srcRing, dstRing, closed: true, absD);
+                midEdgeOk = !(absD > 1e-9 && midMean >= 0 && midMean < absD * 0.5);
+
                 if (srcBars != null && srcBars.Length == src.Length && uniqBars > 0)
                 {
                     SplitSampledPointsToContourPolylinesWithBarIds(src, srcBars, out var srcGroups, out var srcSegBars);
                     SplitSampledPointsToContourPolylinesWithBarIds(dst, dstBars, out var dstGroups, out var dstSegBars);
-                    sb.AppendLine("per_bar mid_edge_dist (src mid → dst poly):");
+                    sb.AppendLine("per_bar mid_edge_dist (trimmed ring mid → dst ring):");
                     for (int gi = 0; gi < srcGroups.Count; gi++)
                     {
-                        var s = srcGroups[gi];
-                        if (s == null || s.Length < 2) continue;
+                        var sRaw = srcGroups[gi];
+                        if (sRaw == null || sRaw.Length < 2) continue;
                         int bar = gi < srcSegBars.Count ? srcSegBars[gi] : gi;
                         Point2D[]? dSeg = null;
                         for (int dj = 0; dj < dstGroups.Count; dj++)
@@ -3970,32 +4100,144 @@ namespace CalibOperatorCLI_Example
                         }
                         if (dSeg == null || dSeg.Length < 2) continue;
 
-                        double edgeMin = double.PositiveInfinity, edgeMax = 0, edgeSum = 0;
-                        int edgeN = 0;
-                        int nEdge = closed && s.Length >= 3 ? s.Length : s.Length - 1;
-                        for (int e = 0; e < nEdge; e++)
-                        {
-                            var a = s[e];
-                            var b = s[(e + 1) % s.Length];
-                            var mid = new Point2D((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5);
-                            double dd = PointToPolylineDistance(mid, dSeg, closed);
-                            if (dd < edgeMin) edgeMin = dd;
-                            if (dd > edgeMax) edgeMax = dd;
-                            edgeSum += dd;
-                            edgeN++;
-                        }
-                        sb.AppendLine(
-                            $"  bar={bar} srcPts={s.Length} dstPts={dSeg.Length} mid→dst min={edgeMin:G5} max={edgeMax:G5} mean={(edgeN > 0 ? edgeSum / edgeN : 0):G5}");
+                        var segRoute = PolylineUniformOffset.InspectRoute(sRaw, closed);
+                        var s = segRoute.UseClosedOffset
+                            ? PolylineUniformOffset.TrimToClosedRingForDiag(sRaw)
+                            : sRaw;
+                        var dUse = PolylineUniformOffset.InspectRoute(dSeg, true).UseClosedOffset
+                            ? PolylineUniformOffset.TrimToClosedRingForDiag(dSeg)
+                            : dSeg;
+                        AppendMidEdgeDist(sb, $"bar={bar}", s, dUse, closed: true, absD);
                     }
                 }
 
+                sb.AppendLine($"flags2: midEdgeOk={midEdgeOk} midMean={midMean:G5} (vertexMean={meanD:G5})");
+
                 System.IO.File.WriteAllText(path, sb.ToString());
-                AppendLog($"[offset-diag] {path} · near={bad.Count}/{n} · dist[{minD:G4},{maxD:G4}] mean={(n > 0 ? sumD / n : 0):G4} expect={absD:G4}", MirrorErrorsToStderr);
+                string warn = underOffset || tipRisk || !midEdgeOk
+                    ? $" WARN under={underOffset} tip={tipRisk} midEdgeOk={midEdgeOk}"
+                    : "";
+                AppendLog(
+                    $"[offset-diag] {path} · {route.Route} · near={bad.Count}/{n} · dist[{minD:G4},{maxD:G4}] mean={meanD:G4} mid={midMean:G4} expect={absD:G4} closeAt={route.CloseAtIndex} overrun={route.OverrunTailCount}{warn}",
+                    MirrorErrorsToStderr);
             }
             catch (Exception ex)
             {
                 AppendLog($"[offset-diag] dump failed: {ex.Message}", MirrorErrorsToStderr);
             }
+        }
+
+        private static void AppendPointSample(System.Text.StringBuilder sb, string tag, Point2D[] pts, int[]? bars)
+        {
+            if (pts == null || pts.Length == 0)
+            {
+                sb.AppendLine($"{tag}_sample: (empty)");
+                return;
+            }
+
+            void One(string label, int i)
+            {
+                if (i < 0 || i >= pts.Length) return;
+                int bar = bars != null && i < bars.Length ? bars[i] : -1;
+                sb.AppendLine($"  {label}[{i}] bar={bar} xy=({pts[i].X:G9},{pts[i].Y:G9})");
+            }
+
+            sb.AppendLine($"{tag}_sample:");
+            One("head", 0);
+            if (pts.Length > 1) One("head", 1);
+            if (pts.Length > 2) One("head", 2);
+            if (pts.Length > 5)
+            {
+                One("tail", pts.Length - 3);
+                One("tail", pts.Length - 2);
+            }
+
+            if (pts.Length > 0)
+                One("tail", pts.Length - 1);
+            if (pts.Length >= 2)
+                sb.AppendLine($"  seam |p0-pLast|={Dist2D(pts[0], pts[^1]):G6}");
+        }
+
+        private static void AppendEdgeLengthSample(System.Text.StringBuilder sb, string tag, Point2D[] pts)
+        {
+            if (pts == null || pts.Length < 2)
+            {
+                sb.AppendLine($"{tag}_edges: (short)");
+                return;
+            }
+
+            int nSeg = pts.Length - 1;
+            double minL = double.PositiveInfinity, maxL = 0, sum = 0;
+            int longCount = 0;
+            sb.AppendLine($"{tag}_edges (first/last 4 of {nSeg}):");
+            for (int i = 0; i < nSeg; i++)
+            {
+                double len = Dist2D(pts[i], pts[i + 1]);
+                if (len < minL) minL = len;
+                if (len > maxL) maxL = len;
+                sum += len;
+                if (len > 5) longCount++;
+                if (i < 4 || i >= nSeg - 4)
+                    sb.AppendLine($"  e[{i}] len={len:G6} ({pts[i].X:G5},{pts[i].Y:G5})→({pts[i + 1].X:G5},{pts[i + 1].Y:G5})");
+            }
+
+            sb.AppendLine(
+                $"  {tag}_edgeStats min={minL:G5} max={maxL:G5} mean={(nSeg > 0 ? sum / nSeg : 0):G5} long>5={longCount}");
+        }
+
+        private static double AppendMidEdgeDist(
+            System.Text.StringBuilder sb,
+            string tag,
+            Point2D[] src,
+            Point2D[] dst,
+            bool closed,
+            double expectAbsD = -1)
+        {
+            if (src == null || src.Length < 2 || dst == null || dst.Length < 2)
+            {
+                sb.AppendLine($"{tag} mid_edge_dist: (skip)");
+                return -1;
+            }
+
+            double edgeMin = double.PositiveInfinity, edgeMax = 0, edgeSum = 0;
+            int edgeN = 0;
+            int nEdge = closed && src.Length >= 3 ? src.Length : src.Length - 1;
+            int worstE = -1;
+            double worstDd = -1;
+            for (int e = 0; e < nEdge; e++)
+            {
+                var a = src[e];
+                var b = src[(e + 1) % src.Length];
+                double segLen = Dist2D(a, b);
+                if (segLen < 1e-9)
+                    continue;
+                var mid = new Point2D((a.X + b.X) * 0.5, (a.Y + b.Y) * 0.5);
+                double dd = PointToPolylineDistance(mid, dst, closed);
+                if (dd < edgeMin) edgeMin = dd;
+                if (dd > edgeMax) edgeMax = dd;
+                edgeSum += dd;
+                edgeN++;
+                // 记录「偏得最少」的边，便于对照无限直线投影假 0
+                if (worstE < 0 || dd < worstDd)
+                {
+                    worstDd = dd;
+                    worstE = e;
+                }
+            }
+
+            double mean = edgeN > 0 ? edgeSum / edgeN : 0;
+            sb.AppendLine(
+                $"{tag} mid_edge_dist: mid→dst min={edgeMin:G5} max={edgeMax:G5} mean={mean:G5} edges={edgeN} closed={closed}"
+                + (expectAbsD > 0 ? $" expect~{expectAbsD:G5}" : ""));
+            if (worstE >= 0 && worstE < src.Length)
+            {
+                var a = src[worstE];
+                var b = src[(worstE + 1) % src.Length];
+                sb.AppendLine(
+                    $"  {tag} closestMid e[{worstE}] dd={worstDd:G5} len={Dist2D(a, b):G5} ({a.X:G5},{a.Y:G5})→({b.X:G5},{b.Y:G5})");
+            }
+
+            return mean;
         }
 
         private static double PointToPolylineDistance(Point2D p, Point2D[] poly, bool closed)
@@ -13376,7 +13618,7 @@ namespace CalibOperatorCLI_Example
                         float strokeWidth = (float)AffineTransformAdjust.ParseDoubleParam(node.Params, "strokeWidth", 0.1);
                         if (strokeWidth < 0.05f)
                             strokeWidth = 0.05f;
-                        float dotRadius = (float)AffineTransformAdjust.ParseDoubleParam(node.Params, "dotRadius", 3);
+                        float dotRadius = (float)AffineTransformAdjust.ParseDoubleParam(node.Params, "dotRadius", 0);
                         string dispSlot = node.Id.ToString("D");
                         string dispTitle = $"{node.Def.DisplayName} [{node.Id.ToString("N")[..8]}]";
                         string pointLineJoin = (node.Params.GetValueOrDefault("pointLineJoin", "auto") ?? "auto").Trim();
@@ -13386,25 +13628,40 @@ namespace CalibOperatorCLI_Example
                             || listCount > 1
                             || pointInputs.Count > 1
                             || BarIdsHaveMultipleRuns(overlayBarIds);
+                        // 点+序号：仅「一条点列」——一路 Points 或 PointsList 仅 1 条，且条号单一。
+                        // 注意：Points + PointsList 同时接、或收集多轮 PointsList，会关闭标号。
+                        bool wantPointIndex = TryParseBoolConfig(node.Params.GetValueOrDefault("showPointIndex"), true);
+                        bool singleTrajectory = hasPts
+                            && pointInputs.Count <= 1
+                            && listCount <= 1
+                            && (pointInputs.Count + listCount) == 1
+                            && !BarIdsHaveMultipleRuns(overlayBarIds);
+                        bool showPointIndex = wantPointIndex && singleTrajectory;
+                        if (showPointIndex && dotRadius < 0.5f)
+                            dotRadius = 3f;
                         if (foregroundImg == null && backgroundImg == null)
                         {
                             ShowPointsCanvasPreview(
                                 overlayPts, overlayBarIds, overlaySeriesIds, pointLineJoin, xldBundle,
-                                strokeWidth, dotRadius, dispSlot, dispTitle, drawBarLabels);
+                                strokeWidth, dotRadius, dispSlot, dispTitle, drawBarLabels, showPointIndex);
                             node.ResultSummary = hasPts
                                 ? polylineCount > 1
                                     ? $"坐标画布 {overlayPts!.Length} 点 · {polylineCount} 路"
-                                    : $"坐标画布 {overlayPts!.Length} 点"
+                                    : showPointIndex
+                                        ? $"坐标画布 {overlayPts!.Length} 点 · 已标序号"
+                                        : $"坐标画布 {overlayPts!.Length} 点"
                                 : $"坐标画布 XLD {xldBundle!.ContourCount}";
                             break;
                         }
 
-                        ShowImagePreview(foregroundImg, overlayPts, dotRadius, backgroundImg, dispSlot, dispTitle, overlayBarIds, pointLineJoin, xldBundle, null, overlaySeriesIds, strokeWidth, drawBarLabels);
+                        ShowImagePreview(foregroundImg, overlayPts, dotRadius, backgroundImg, dispSlot, dispTitle, overlayBarIds, pointLineJoin, xldBundle, null, overlaySeriesIds, strokeWidth, drawBarLabels, showPointIndex);
                         node.ResultSummary = overlayPts == null
                             ? "显示图像"
                             : polylineCount > 1
                                 ? $"显示 {overlayPts.Length} 点 · {polylineCount} 路点列"
-                                : $"显示 {overlayPts.Length} 点";
+                                : showPointIndex
+                                    ? $"显示 {overlayPts.Length} 点 · 已标序号"
+                                    : $"显示 {overlayPts.Length} 点";
                         break;
                     }
 
@@ -13679,6 +13936,18 @@ namespace CalibOperatorCLI_Example
                             node.Outputs["Out"] = off2d;
                             node.Outputs["OutBarIds"] = offIds;
                             node.ResultSummary = $"3D 外扩 d={offsetDist:G} · {p3.Length}→{off3d.Length} 点";
+                            TryDumpPolylineOffsetDiag(
+                                node.Id.ToString(),
+                                offsetDist,
+                                closed,
+                                halconMode,
+                                xy,
+                                barIn,
+                                off2d,
+                                offIds,
+                                compositeInnerFlowBaseDir,
+                                node.Params,
+                                inputKind: "Points3D");
                             break;
                         }
 
@@ -13713,7 +13982,8 @@ namespace CalibOperatorCLI_Example
                             outPts,
                             outBarIds,
                             compositeInnerFlowBaseDir,
-                            node.Params);
+                            node.Params,
+                            inputKind: "In");
                         break;
                     }
 
@@ -16763,6 +17033,7 @@ namespace CalibOperatorCLI_Example
             root.Children.Add(scroll);
 
             win.Content = root;
+            DialogWindowFit.Clamp(win);
             return win.ShowDialog() == true;
         }
 
@@ -16895,6 +17166,7 @@ namespace CalibOperatorCLI_Example
             sp.Children.Add(btnPanel);
 
             win.Content = sp;
+            DialogWindowFit.Clamp(win);
             win.ShowDialog();
 
             return confirmed ? points : null;
@@ -17038,7 +17310,8 @@ namespace CalibOperatorCLI_Example
         private void ShowPointsPolylinePreview(Point2D[] pts, string? titlePrefix, int[]? barIds = null, string? pointLineJoinMode = null)
         {
             if (pts == null) return;
-            ShowPointsCanvasPreview(pts, barIds, null, pointLineJoinMode, null, 1.2f, 0, LivePreviewSingletonSlotKey, titlePrefix ?? "点位轨迹", barIds != null);
+            // 连线快捷预览不标点序号（仅「显示图像」单条轨迹才标）
+            ShowPointsCanvasPreview(pts, barIds, null, pointLineJoinMode, null, 1.2f, 0, LivePreviewSingletonSlotKey, titlePrefix ?? "点位轨迹", barIds != null, drawPointIndices: false);
         }
 
         private void ShowPointsCanvasPreview(
@@ -17051,19 +17324,42 @@ namespace CalibOperatorCLI_Example
             float dotRadius,
             string? previewSlotKey,
             string? titlePrefix,
-            bool drawBarIdLabels = false)
+            bool drawBarIdLabels = false,
+            bool drawPointIndices = false)
         {
             try
             {
+                // 底图不含点/序号；由预览窗按钮开关叠加
                 using var bmp = PointsCanvasRenderer.Render(
-                    pts, barIds, seriesIds, pointLineJoinMode, xld, strokeWidth, dotRadius, DisplaySeriesLineColor,
-                    drawBarIdLabels: drawBarIdLabels);
+                    pts, barIds, seriesIds, pointLineJoinMode, xld, strokeWidth, 0, DisplaySeriesLineColor,
+                    drawBarIdLabels: drawBarIdLabels, drawPointIndices: false);
                 int n = pts?.Length ?? 0;
                 string title = titlePrefix ?? "坐标画布";
                 if (n > 0)
                     title += $" · {n} 点";
                 var src = GdiBitmapToBitmapSource(bmp);
-                PresentLivePreview(src, bmp.Width, bmp.Height, previewSlotKey ?? LivePreviewSingletonSlotKey, title);
+                LivePreviewPointOverlay? overlay = null;
+                if (n > 0)
+                {
+                    overlay = new LivePreviewPointOverlay
+                    {
+                        CanvasMode = true,
+                        CanvasPts = pts,
+                        CanvasBarIds = barIds,
+                        CanvasSeriesIds = seriesIds,
+                        JoinMode = pointLineJoinMode,
+                        Xld = xld,
+                        CanvasStroke = strokeWidth,
+                        DrawBarLabels = drawBarIdLabels,
+                        DotRadius = dotRadius >= 0.5f ? dotRadius : 3f,
+                        Points = pts,
+                        SeriesIds = seriesIds
+                    };
+                }
+
+                PresentLivePreview(
+                    src, bmp.Width, bmp.Height, previewSlotKey ?? LivePreviewSingletonSlotKey, title,
+                    overlay, initialShowDots: drawPointIndices || dotRadius >= 0.5f, initialShowIndices: drawPointIndices);
             }
             catch (Exception ex)
             {
@@ -17259,7 +17555,8 @@ namespace CalibOperatorCLI_Example
             Action<System.Drawing.Bitmap>? customBitmapDraw = null,
             int[]? overlaySeriesIds = null,
             float overlayStrokeWidth = 1.8f,
-            bool drawBarIdLabels = false)
+            bool drawBarIdLabels = false,
+            bool drawPointIndices = false)
         {
             var baseSource = backgroundImg ?? img;
             if (baseSource == null) return;
@@ -17370,22 +17667,7 @@ namespace CalibOperatorCLI_Example
                             }
                         }
 
-                        if (dotRadius >= 0.5f)
-                        {
-                            using var pointPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(140, 0, 255, 0), stroke);
-                            pointPen.StartCap = pointPen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
-                            for (int i = 0; i < overlayPoints.Length; i++)
-                            {
-                                var p = overlayPoints[i];
-                                float cx = (float)p.X, cy = (float)p.Y;
-                                float r = dotRadius;
-                                if (colorBySeries)
-                                    pointPen.Color = DisplaySeriesLineColor(overlaySeriesIds![i]);
-                                g.DrawEllipse(pointPen, cx - r, cy - r, r * 2f, r * 2f);
-                                g.DrawLine(pointPen, cx - r, cy, cx + r, cy);
-                                g.DrawLine(pointPen, cx, cy - r, cx, cy + r);
-                            }
-                        }
+                        // 点/序号由预览窗按钮叠加，底图只画折线
                     }
 
                     if (drawXld && xldOverlay != null)
@@ -17411,6 +17693,21 @@ namespace CalibOperatorCLI_Example
                 }
             }
 
+            LivePreviewPointOverlay? pointOverlay = null;
+            if (drawPts && overlayPoints != null && overlayPoints.Length > 0)
+            {
+                // 底图克隆给预览窗；原 bmp 仍用于首次显示
+                pointOverlay = new LivePreviewPointOverlay
+                {
+                    Underlay = (System.Drawing.Bitmap)bmp.Clone(),
+                    Points = overlayPoints,
+                    SeriesIds = overlaySeriesIds,
+                    BarIds = overlayBarIds,
+                    Stroke = overlayStrokeWidth > 0.05f ? overlayStrokeWidth : 0.1f,
+                    DotRadius = dotRadius >= 0.5f ? dotRadius : 3f
+                };
+            }
+
             IntPtr hBitmap = bmp.GetHbitmap();
             var bitmapSource = System.Windows.Interop.Imaging.CreateBitmapSourceFromHBitmap(
                 hBitmap, IntPtr.Zero, Int32Rect.Empty,
@@ -17433,7 +17730,10 @@ namespace CalibOperatorCLI_Example
             int imgW = baseSource.Width;
             int imgH = baseSource.Height;
             string slotKey = string.IsNullOrEmpty(previewSlotKey) ? LivePreviewSingletonSlotKey : previewSlotKey!;
-            PresentLivePreview(bitmapSource, imgW, imgH, slotKey, previewTitle);
+            PresentLivePreview(
+                bitmapSource, imgW, imgH, slotKey, previewTitle, pointOverlay,
+                initialShowDots: drawPointIndices || dotRadius >= 0.5f,
+                initialShowIndices: drawPointIndices);
         }
 
         private static System.Windows.Media.Imaging.BitmapSource GdiBitmapToBitmapSource(System.Drawing.Bitmap gdiBmp)
@@ -17453,12 +17753,102 @@ namespace CalibOperatorCLI_Example
             }
         }
 
+        private System.Windows.Media.Imaging.BitmapSource RebuildLivePreviewWithPointOverlay(
+            LivePreviewPointOverlay overlay,
+            bool showDots,
+            bool showIndices)
+        {
+            if (overlay.CanvasMode)
+            {
+                float dr = showDots ? Math.Max(overlay.DotRadius, 3f) : 0f;
+                using var bmp = PointsCanvasRenderer.Render(
+                    overlay.CanvasPts,
+                    overlay.CanvasBarIds,
+                    overlay.CanvasSeriesIds,
+                    overlay.JoinMode,
+                    overlay.Xld,
+                    overlay.CanvasStroke,
+                    dr,
+                    DisplaySeriesLineColor,
+                    drawBarIdLabels: overlay.DrawBarLabels,
+                    drawPointIndices: showIndices);
+                return GdiBitmapToBitmapSource(bmp);
+            }
+
+            if (overlay.Underlay == null || overlay.Points == null || overlay.Points.Length == 0)
+                throw new InvalidOperationException("预览叠加数据无效");
+
+            var bmp2 = (System.Drawing.Bitmap)overlay.Underlay.Clone();
+            try
+            {
+                using (var g = System.Drawing.Graphics.FromImage(bmp2))
+                {
+                    g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                    g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+                    if (showDots)
+                        DrawLivePreviewPointMarkers(g, overlay.Points, overlay.SeriesIds, overlay.Stroke, overlay.DotRadius);
+
+                    // 起点/终点：开「点」或「标号」任一即特殊标记
+                    if (showDots || showIndices)
+                    {
+                        DisplayTrajectoryEndpointMarkers.DrawMarkers(
+                            g, overlay.Points, overlay.DotRadius, overlay.Stroke,
+                            bmp2.Width, bmp2.Height, barIds: overlay.BarIds);
+                    }
+
+                    if (showIndices)
+                    {
+                        DisplayPointIndexOverlay.Draw(
+                            g, overlay.Points, bmp2.Width, bmp2.Height,
+                            seriesIds: overlay.SeriesIds,
+                            seriesColor: DisplayOverlayUsesSeriesColors(overlay.SeriesIds) ? DisplaySeriesLineColor : null,
+                            barIds: overlay.BarIds);
+                    }
+                }
+
+                return GdiBitmapToBitmapSource(bmp2);
+            }
+            finally
+            {
+                bmp2.Dispose();
+            }
+        }
+
+        private static void DrawLivePreviewPointMarkers(
+            System.Drawing.Graphics g,
+            Point2D[] points,
+            int[]? seriesIds,
+            float stroke,
+            float dotRadius)
+        {
+            float r = dotRadius >= 0.5f ? dotRadius : 3f;
+            float strokeW = stroke > 0.05f ? stroke : 0.1f;
+            using var pointPen = new System.Drawing.Pen(System.Drawing.Color.FromArgb(140, 0, 255, 0), strokeW);
+            pointPen.StartCap = pointPen.EndCap = System.Drawing.Drawing2D.LineCap.Round;
+            bool colorBySeries = DisplayOverlayUsesSeriesColors(seriesIds)
+                                 && seriesIds != null
+                                 && seriesIds.Length == points.Length;
+            for (int i = 0; i < points.Length; i++)
+            {
+                var p = points[i];
+                float cx = (float)p.X, cy = (float)p.Y;
+                if (colorBySeries)
+                    pointPen.Color = DisplaySeriesLineColor(seriesIds![i]);
+                g.DrawEllipse(pointPen, cx - r, cy - r, r * 2f, r * 2f);
+                g.DrawLine(pointPen, cx - r, cy, cx + r, cy);
+                g.DrawLine(pointPen, cx, cy - r, cx, cy + r);
+            }
+        }
+
         private void PresentLivePreview(
             System.Windows.Media.Imaging.BitmapSource bitmapSource,
             int imgW,
             int imgH,
             string slotKey,
-            string previewTitle)
+            string previewTitle,
+            LivePreviewPointOverlay? pointOverlay = null,
+            bool initialShowDots = false,
+            bool initialShowIndices = false)
         {
             void OpenOrUpdateLivePreviewOnUiThread()
             {
@@ -17467,11 +17857,37 @@ namespace CalibOperatorCLI_Example
                     if (existingSlot.Window.IsLoaded)
                     {
                         existingSlot.Window.Title = previewTitle;
-                        existingSlot.ImageCtrl.Source = bitmapSource;
-                        existingSlot.ImageCtrl.Width = imgW;
-                        existingSlot.ImageCtrl.Height = imgH;
+                        existingSlot.PointOverlay?.Dispose();
+                        existingSlot.PointOverlay = pointOverlay;
+                        bool showDots = existingSlot.ChkShowDots?.IsChecked == true;
+                        bool showIndices = existingSlot.ChkShowIndices?.IsChecked == true;
+                        if (existingSlot.OverlayToolbar != null)
+                            existingSlot.OverlayToolbar.Visibility = pointOverlay != null ? Visibility.Visible : Visibility.Collapsed;
+
+                        System.Windows.Media.Imaging.BitmapSource displaySrc = bitmapSource;
+                        int dw = imgW, dh = imgH;
+                        if (pointOverlay != null && (showDots || showIndices))
+                        {
+                            try
+                            {
+                                displaySrc = RebuildLivePreviewWithPointOverlay(pointOverlay, showDots, showIndices);
+                                if (pointOverlay.CanvasMode && displaySrc is System.Windows.Media.Imaging.BitmapSource bs)
+                                {
+                                    dw = bs.PixelWidth;
+                                    dh = bs.PixelHeight;
+                                }
+                            }
+                            catch
+                            {
+                                displaySrc = bitmapSource;
+                            }
+                        }
+
+                        existingSlot.ImageCtrl.Source = displaySrc;
+                        existingSlot.ImageCtrl.Width = dw;
+                        existingSlot.ImageCtrl.Height = dh;
                         existingSlot.ImageCtrl.Stretch = Stretch.None;
-                        existingSlot.FitToSize?.Invoke(imgW, imgH);
+                        existingSlot.FitToSize?.Invoke(dw, dh);
                         existingSlot.Window.Show();
                         try
                         {
@@ -17485,6 +17901,7 @@ namespace CalibOperatorCLI_Example
                         return;
                     }
 
+                    existingSlot.PointOverlay?.Dispose();
                     _livePreviewBySlot.Remove(slotKey);
                 }
 
@@ -17492,7 +17909,7 @@ namespace CalibOperatorCLI_Example
                 {
                     Title = previewTitle,
                     Width = Math.Min(imgW + 40, 1400),
-                    Height = Math.Min(imgH + 60, 950),
+                    Height = Math.Min(imgH + 80, 950),
                     WindowStartupLocation = WindowStartupLocation.CenterOwner,
                     Owner = Window.GetWindow(this),
                     Background = SystemColors.ControlDarkDarkBrush
@@ -17511,11 +17928,32 @@ namespace CalibOperatorCLI_Example
                 var canvas = new System.Windows.Controls.Canvas { RenderTransform = transformGroup, RenderTransformOrigin = new Point(0, 0) };
                 var imageCtrl = new System.Windows.Controls.Image
                 {
-                    Source = bitmapSource,
-                    Width = imgW,
-                    Height = imgH,
                     Stretch = Stretch.None
                 };
+                System.Windows.Media.Imaging.BitmapSource openSrc = bitmapSource;
+                int openW = imgW, openH = imgH;
+                if (pointOverlay != null && (initialShowDots || initialShowIndices))
+                {
+                    try
+                    {
+                        openSrc = RebuildLivePreviewWithPointOverlay(pointOverlay, initialShowDots, initialShowIndices);
+                        if (pointOverlay.CanvasMode)
+                        {
+                            openW = openSrc.PixelWidth;
+                            openH = openSrc.PixelHeight;
+                        }
+                    }
+                    catch
+                    {
+                        openSrc = bitmapSource;
+                        openW = imgW;
+                        openH = imgH;
+                    }
+                }
+
+                imageCtrl.Source = openSrc;
+                imageCtrl.Width = openW;
+                imageCtrl.Height = openH;
                 canvas.Children.Add(imageCtrl);
                 border.Child = canvas;
 
@@ -17529,17 +17967,47 @@ namespace CalibOperatorCLI_Example
                     Padding = new Thickness(8, 4, 8, 4),
                     Background = new SolidColorBrush(Color.FromArgb(160, 0, 0, 0)),
                     HorizontalAlignment = HorizontalAlignment.Right,
-                    VerticalAlignment = VerticalAlignment.Top
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(0, 8, 8, 0)
                 };
+
+                var chkDots = new CheckBox
+                {
+                    Content = "显示点",
+                    IsChecked = initialShowDots,
+                    Foreground = Brushes.White,
+                    Margin = new Thickness(8, 6, 10, 6),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var chkIndices = new CheckBox
+                {
+                    Content = "显示标号",
+                    IsChecked = initialShowIndices,
+                    Foreground = Brushes.White,
+                    Margin = new Thickness(0, 6, 8, 6),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                var overlayBar = new StackPanel
+                {
+                    Orientation = Orientation.Horizontal,
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(8, 8, 8, 8),
+                    Background = new SolidColorBrush(Color.FromArgb(180, 0, 0, 0)),
+                    Visibility = pointOverlay != null ? Visibility.Visible : Visibility.Collapsed
+                };
+                overlayBar.Children.Add(chkDots);
+                overlayBar.Children.Add(chkIndices);
 
                 var rootPanel = new Grid();
                 rootPanel.Children.Add(border);
                 rootPanel.Children.Add(zoomText);
+                rootPanel.Children.Add(overlayBar);
 
                 win.Content = rootPanel;
 
-                int viewW = imgW;
-                int viewH = imgH;
+                int viewW = openW;
+                int viewH = openH;
 
                 // ---- 右键拖拽平移（超过阈值才捕获，单击保留 ContextMenu）----
                 bool rightPanAwait = false;
@@ -17720,14 +18188,52 @@ namespace CalibOperatorCLI_Example
                     }
                 };
 
-                // 窗口打开后自适应
-                win.ContentRendered += (_, _) => FitToView();
-                win.Closed += (_, _) => { _livePreviewBySlot.Remove(slotKey); };
+                LivePreviewSlot? slotRef = null;
+                void ApplyOverlayToggles()
+                {
+                    if (slotRef?.PointOverlay == null)
+                        return;
+                    bool showDots = chkDots.IsChecked == true;
+                    bool showIndices = chkIndices.IsChecked == true;
+                    try
+                    {
+                        var src = RebuildLivePreviewWithPointOverlay(slotRef.PointOverlay, showDots, showIndices);
+                        imageCtrl.Source = src;
+                        if (slotRef.PointOverlay.CanvasMode)
+                        {
+                            imageCtrl.Width = src.PixelWidth;
+                            imageCtrl.Height = src.PixelHeight;
+                            viewW = src.PixelWidth;
+                            viewH = src.PixelHeight;
+                        }
+                    }
+                    catch (Exception ex)
+                    {
+                        AppendLog($"[preview] 叠加点/标号失败: {ex.Message}", true);
+                    }
+                }
 
-                _livePreviewBySlot[slotKey] = new LivePreviewSlot
+                chkDots.Checked += (_, _) => ApplyOverlayToggles();
+                chkDots.Unchecked += (_, _) => ApplyOverlayToggles();
+                chkIndices.Checked += (_, _) => ApplyOverlayToggles();
+                chkIndices.Unchecked += (_, _) => ApplyOverlayToggles();
+
+                win.ContentRendered += (_, _) => FitToView();
+                win.Closed += (_, _) =>
+                {
+                    if (_livePreviewBySlot.TryGetValue(slotKey, out var closing))
+                        closing.PointOverlay?.Dispose();
+                    _livePreviewBySlot.Remove(slotKey);
+                };
+
+                slotRef = new LivePreviewSlot
                 {
                     Window = win,
                     ImageCtrl = imageCtrl,
+                    ChkShowDots = chkDots,
+                    ChkShowIndices = chkIndices,
+                    OverlayToolbar = overlayBar,
+                    PointOverlay = pointOverlay,
                     FitToSize = (w, h) =>
                     {
                         viewW = w;
@@ -17737,6 +18243,7 @@ namespace CalibOperatorCLI_Example
                         FitToView();
                     }
                 };
+                _livePreviewBySlot[slotKey] = slotRef;
                 win.Show();
             }
 
@@ -17924,7 +18431,6 @@ namespace CalibOperatorCLI_Example
             AppendLog("========== 开始执行 ==========");
             if (!string.IsNullOrWhiteSpace(AppRunLog.CurrentLogPath))
                 AppendLog($"运行日志文件: {AppRunLog.CurrentLogPath}");
-            TrySetEstopForFlow(false, "RUN");
 
             // 清除所有节点的执行状态
             foreach (var n in _nodes)
@@ -18625,7 +19131,6 @@ namespace CalibOperatorCLI_Example
             StatusText.Text = "运行中(到此节点)...";
             StatusText.Foreground = new SolidColorBrush(Colors.Orange);
             AppendLog($"========== 执行到此节点: {target.Def.DisplayName} ==========");
-            TrySetEstopForFlow(false, "RUN");
 
             try
             {
@@ -18896,54 +19401,6 @@ namespace CalibOperatorCLI_Example
                 AppendLog("[STOP] 已请求停止...");
                 StatusText.Text = "正在停止...";
                 StatusText.Foreground = new SolidColorBrush(Colors.OrangeRed);
-                TrySetEstopForFlow(true, "STOP");
-            }
-        }
-
-        /// <summary>
-        /// 写急停线圈：运行时 OFF，停止时 ON。优先 PLC 页连接，否则用流程/共享信捷连接。
-        /// </summary>
-        private void TrySetEstopForFlow(bool estopOn, string logTag)
-        {
-            string want = estopOn ? "ON" : "OFF";
-            try
-            {
-                if (Application.Current?.MainWindow is MainWindow mw
-                    && mw.TrySetPlcEstop(estopOn, out string plcPageDetail))
-                {
-                    AppendLog($"[{logTag}] 急停 {plcPageDetail}");
-                    return;
-                }
-            }
-            catch (Exception ex)
-            {
-                AppendLog($"[{logTag}] 急停(PLC页)失败: {ex.Message}", true);
-            }
-
-            try
-            {
-                XinJETcpNet? plc = null;
-                if (_flowPlc != null && _flowPlcConnected)
-                    plc = _flowPlc;
-                else if (PlcXinjeSession.Active != null)
-                    plc = PlcXinjeSession.Active;
-
-                if (plc == null)
-                {
-                    AppendLog($"[{logTag}] 急停未写{want}：PLC 未连接");
-                    return;
-                }
-
-                string addr = ResolveFlowPlcRegister(null, "Estop", "M504");
-                var wr = plc.Write(addr, estopOn);
-                if (!wr.IsSuccess)
-                    AppendLog($"[{logTag}] 急停写入失败({addr}): {FormatFlowPlcOperateFailure(wr)}", true);
-                else
-                    AppendLog($"[{logTag}] 急停 {addr}={want}");
-            }
-            catch (Exception ex)
-            {
-                AppendLog($"[{logTag}] 急停失败: {ex.Message}", true);
             }
         }
     }

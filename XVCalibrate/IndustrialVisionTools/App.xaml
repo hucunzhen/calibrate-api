@@ -63,7 +63,7 @@
                         <Border x:Name="NavBorder" Background="{TemplateBinding Background}"
                                 Padding="{TemplateBinding Padding}" CornerRadius="4" Margin="2,4">
                             <Grid>
-                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 <Border x:Name="ActiveBar" Height="3" VerticalAlignment="Bottom"
                                         Background="{StaticResource NavAccentBrush}" CornerRadius="2"
                                         Margin="8,0" Opacity="0"/>

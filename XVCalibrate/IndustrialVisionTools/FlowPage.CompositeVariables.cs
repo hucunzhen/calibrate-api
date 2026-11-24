@@ -405,6 +405,7 @@ namespace CalibOperatorCLI_Example
                 PreviewFlowPortValue(port.Data, nodeName, port.PortName, port.Inner);
             };
 
+            DialogWindowFit.Clamp(win);
             win.ShowDialog();
         }
 

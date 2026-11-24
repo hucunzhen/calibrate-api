@@ -32,6 +32,7 @@ namespace CalibOperatorCLI_Example
                 Owner = owner,
                 Title = windowTitle
             };
+            DialogWindowFit.Clamp(dlg);
             dlg.ShowDialog();
         }
 

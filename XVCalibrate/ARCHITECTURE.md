@@ -152,7 +152,7 @@ flowchart LR
 
 | 文件 | 职责 |
 |------|------|
-| `FlowPage.xaml(.cs)` | 画布交互、运行/停止、急停联动、大量算子 case |
+| `FlowPage.xaml(.cs)` | 画布交互、运行/停止（不写急停）、大量算子 case |
 | `FlowPage.OperatorCatalog.cs` | OperatorDef / PortDef / 参数 Options |
 | `FlowPage.CanvasModels.cs` | 节点/连线视觉模型 |
 | `FlowPage.FlowDocumentJson.cs` | 存盘/加载 DTO |
@@ -165,26 +165,20 @@ flowchart LR
 | `FlowPage.CompositeVariables.cs` | 复合流程变量 |
 | `FlowPage.Session.cs` / `StandaloneDebug.cs` | 会话与独立调试 |
 
-### 4.4 运行 / 停止 / 急停联动（审查必看）
+### 4.4 运行 / 停止（不写急停）
 
 入口：
 
-| 动作 | 代码 | PLC 急停 (`Estop`，默认 `M504`) |
-|------|------|----------------------------------|
-| 运行 / 执行到此节点 | `RunAllAsync` / `RunUpstreamToNodeAsync` → `TrySetEstopForFlow(false)` | **OFF** |
-| 停止 | `RequestStopRun` → `Cancel` + `TrySetEstopForFlow(true)` | **ON** |
-
-写急停顺序：
-
-1. `MainWindow.TrySetPlcEstop` → `PlcPage.TrySetEstop`（Modbus 写 M 线圈，并刷新 PLC 页状态）
-2. 若 PLC 页未连接：退回 `PlcXinjeSession.Active` / 流程自有 `_flowPlc`，`XinJETcpNet.Write("M504", on)`
+| 动作 | 代码 | 行为 |
+|------|------|------|
+| 运行 / 执行到此节点 | `RunAllAsync` / `RunUpstreamToNodeAsync` | 启动流程；**不**写 PLC 急停 |
+| 停止 | `RequestStopRun` → `Cancel` | 仅取消流程；**不**写 PLC 急停 |
 
 **审查注意：**
 
-- 停止是**置位 ON**，不是切换；运行是**复位 OFF**
-- 干跑 `DryRun` **不**写急停
-- 生产页「停止」走 `FlowHost.StopActiveFlow` → 同一 `RequestStopRun`
-- 寄存器名在 `plc_config.json` → `Registers.Estop`
+- 流程「运行 / 停止」与 PLC 急停线圈解耦；急停只在 PLC 页「急停」按钮操作（`PlcPage.TrySetEstop` / `MainWindow.TrySetPlcEstop`）
+- 生产页「停止」走 `FlowHost.StopActiveFlow` → 同一 `RequestStopRun`（同样不写急停）
+- 寄存器名仍在 `plc_config.json` → `Registers.Estop`，供 PLC 页手动急停使用
 
 ### 4.5 循环选轮（非模式）
 
@@ -284,10 +278,14 @@ Flow 算子
 ```
 img_to_world (世界 mm 点列)
         ↓
-world_traj_offset     ← 偏置 / 闭合 / 超程 / 收尾（几何改点列）
+polyline_uniform_offset  ← 法向外扩/内缩（按轨迹是否围成一圈；先于超程）
         ↓
-send_plc              ← 相邻点→线段 GVAR；不再做超程；默认不再闭合
+world_traj_offset        ← 偏置 / 闭合 / 超程 / 收尾（几何改点列）
+        ↓
+send_plc                 ← 相邻点→线段 GVAR；不再做超程；默认不再闭合
 ```
+
+外扩看「围合面积 + 首尾缺口」，不找中途闭合点；超程/收尾只在 `world_traj_offset`，须接在外扩之后。
 
 ### 8.1 `world_traj_offset` 固定顺序
 
@@ -338,7 +336,8 @@ Apply(offsetByBar / 循环 BarId|Index)
 
 ### P0（安全与正确性）
 
-1. **急停联动**：运行→`Estop=OFF`，停止→`Estop=ON`；PLC 未连接时日志是否可接受  
+1. **运行/停止不写急停**：确认 `RequestStopRun` / `RunAllAsync` 无 `TrySetEstop*`；急停仅 PLC 页按钮  
+
 2. `CalibrateNinePoint` 与配对逻辑是否保证 `imagePts[i] ↔ worldPts[i]`  
 3. 透视 `viewIndex` / `assumeUndistorted` 与上游链路是否一致  
 4. P/Invoke 结构体与缓冲区长度（JSON 输出缓冲）  
@@ -367,14 +366,14 @@ Apply(offsetByBar / 循环 BarId|Index)
 | `[ENTER] typeId (...)` | 进入算子前写入并 Flush；硬崩时看最后一条定位节点 |
 | `DispatcherUnhandledException` / `AppDomain.UnhandledException` / `UnobservedTaskException` | `App.xaml.cs` 记入 `[CRASH]` |
 
-### 人工校验步骤（改轨迹 / 急停后）
+### 人工校验步骤（改轨迹 / 运行停止后）
 
 ```
 1. 编译 IndustrialVisionTools + FlowSmokeTests
 2. dotnet exec FlowSmokeTests.dll --world-traj-offset
 3. 打开 shape_template_test 或 main：确认世界轨迹偏置参数含 close/overrun/tail
 4. 确认发送 PLC 参数窗无「闭合后超程」
-5. PLC 已连接时：运行 → PLC 页急停显示「正常」；停止 → 「急停」
+5. PLC 已连接时：流程运行/停止 → PLC 页急停状态不变；仅点 PLC「急停」才翻转
 6. 循环 roundPick：选轮窗可点主界面（非模式）；完成循环后下游继续
 7. 崩溃后打开 logs/last_run.txt → 对应 run_*.log，查最后 [ENTER]/[CRASH]
 ```

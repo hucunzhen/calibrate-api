@@ -264,6 +264,7 @@ namespace CalibOperatorCLI_Example
             if (TryFindResource("Ui.WorkspaceBackground") is Brush bg)
                 dlg.Background = bg;
             close.Click += (_, _) => dlg.Close();
+            DialogWindowFit.Clamp(dlg);
             dlg.ShowDialog();
         }
 

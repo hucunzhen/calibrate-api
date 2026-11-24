@@ -1244,14 +1244,21 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "display",
                 DisplayName = "显示图像",
-                Description = "每个画布上的「显示图像」节点独占一个预览窗口（标题含短 Guid）；同一节点多次运行会刷新该窗口。可同时接多路 Points（Points、Points2…，接满最后一个自动再加一口，最多 8 路，每路一种颜色）。也可接 PointsList（多条点列；可接「循环收集」PointsList / List、flow_loop 的 PointsList）。可不接图像、只接点列：按数据范围自适应画布并绘制 X/Y 标尺（Y 向上）。可选 Xld：叠加 HALCON XLD 折线（橘色）。可选 BarIds 与参数「点列折线」控制折线：默认 auto 仅在条号不全相同时分段；焊头/整段轨迹选 single。有 BarIds 时在各条几何中心画条号。多路 Points 始终各自成段、互不连线。右键连线看图仍共用快捷预览窗口。产线循环内可设 enabled=false 跳过预览以加速。",
+                Description = "每个画布上的「显示图像」节点独占一个预览窗口（标题含短 Guid）；同一节点多次运行会刷新该窗口。可同时接多路 Points（Points、Points2…，接满最后一个自动再加一口，最多 8 路，每路一种颜色）。也可接 PointsList（多条点列；可接「循环收集」PointsList / List、flow_loop 的 PointsList）。可不接图像、只接点列：按数据范围自适应画布并绘制 X/Y 标尺（Y 向上）。可选 Xld：叠加 HALCON XLD 折线（橘色）。可选 BarIds 与参数「点列折线」控制折线：默认 auto 仅在条号不全相同时分段；焊头/整段轨迹选 single。有 BarIds 时在各条几何中心画条号。仅单条轨迹时默认绘制各点及点序号（从 0）；多路/多焊道不标序号。多路 Points 始终各自成段、互不连线。右键连线看图仍共用快捷预览窗口。产线循环内可设 enabled=false 跳过预览以加速。",
                 Category = "可视化",
                 Params =
                 {
                     new OperatorParam { Name = "enabled", DisplayName = "启用预览", DefaultValue = "true", Description = "false 时跳过 ToBitmap/开窗（节点仍算成功）；与节点级 enable/disable 不同，不会中止流程。循环内建议 false，汇总显示保留 true" },
                     new OperatorParam { Name = "pointPortCount", DisplayName = "点列端口数", DefaultValue = "2", Description = "Points 输入口数量（Points、Points2…）。接满最后一个后自动再加一个，最多 8。每路点列用不同颜色叠加" },
                     new OperatorParam { Name = "strokeWidth", DisplayName = "线宽", DefaultValue = "0.1", Description = "折线/XLD 笔画宽度（图像像素），与「HALCON 显示形状匹配结果」相同。现用 0.1" },
-                    new OperatorParam { Name = "dotRadius", DisplayName = "点位半径", DefaultValue = "0", Description = "叠加点位圆半径（图像像素）。0 或不小于 0.5 才画点；0.1 等小于 0.5 的值不画点（仅细线，与形状匹配一致）" },
+                    new OperatorParam { Name = "dotRadius", DisplayName = "点位半径", DefaultValue = "0", Description = "叠加点位圆半径（图像像素）。≥0.5 才画点十字；0 仅画折线。单条轨迹且开启点序号时会自动画点" },
+                    new OperatorParam
+                    {
+                        Name = "showPointIndex",
+                        DisplayName = "显示点序号",
+                        DefaultValue = "true",
+                        Description = "仅单条轨迹时生效：只接一路 Points，或 PointsList 里只有 1 条。true=点旁标下标（从 0）并自动画点。多路 Points、多轮 PointsList、多焊道条号时不标。false=始终不标"
+                    },
                     new OperatorParam
                     {
                         Name = "pointLineJoin",
@@ -1376,7 +1383,7 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "polyline_uniform_offset",
                 DisplayName = "轮廓/轨迹均匀外扩",
-                Description = "沿法向等距偏移（平行曲线）：正距离=闭合轮廓外扩一圈、开折线向左侧偏置。支持 Point2D[] / CalibPoint3D[]（仅 XY 偏移、保留 Z）/ HalconXld（HALCON gen_parallel_contour_xld）。按 BarIds 或 GroupBarIds 分段；负距离=内缩。interactiveParams=true 时运行弹出参数窗可改距离等。",
+                Description = "沿法向等距偏移（平行曲线）：轨迹围成一圈（围合面积+首尾缺口不大）则整环外扩/内缩，不找中途闭合点；开口折线向左侧偏置。超程/收尾请放在其后的「世界轨迹偏置」。支持 Point2D[] / CalibPoint3D[] / HalconXld。按 BarIds 分段。interactiveParams=true 时可弹窗改距离。",
                 Category = "预处理",
                 Params =
                 {
@@ -1391,7 +1398,7 @@ namespace CalibOperatorCLI_Example
                     new OperatorParam { Name = "offsetDistance", DisplayName = "偏移距离", DefaultValue = "5", Description = "与坐标同单位（像素或 mm）；正=外扩，负=内缩" },
                     new OperatorParam { Name = "closed", DisplayName = "闭合轮廓", DefaultValue = "true", Description = "true=首尾闭合；false=开折线", Options = new List<string> { "true", "false" } },
                     new OperatorParam { Name = "halconMode", DisplayName = "HALCON法向模式", DefaultValue = "regression_normal", Description = "gen_parallel_contour_xld 的 Mode。Point2D 点列无 edge_direction/angle 时 gradient/contour_normal 会自动改用 regression_normal", Options = new List<string> { "regression_normal", "contour_normal", "gradient" } },
-                    new OperatorParam { Name = "dumpDiag", DisplayName = "写出诊断文件", DefaultValue = "false", Description = "true 时每轮写 _offset_diag_*.txt（慢）；也可用环境变量 FLOW_OFFSET_DIAG=1。产线保持 false", Options = new List<string> { "true", "false" } }
+                    new OperatorParam { Name = "dumpDiag", DisplayName = "写出诊断文件", DefaultValue = "true", Description = "true=每轮写流程目录 _offset_diag_*.txt（含几何闭合判定/接缝/未动点）；排查内缩问题请保持 true。产线稳定后可改 false，或用 FLOW_OFFSET_DIAG=0 强制关", Options = new List<string> { "true", "false" } }
                 },
                 Ports =
                 {

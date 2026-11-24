@@ -9,7 +9,7 @@
     </UserControl.Resources>
     <Grid Background="{StaticResource Ui.WorkspaceBackground}">
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" MinWidth="180"/>
+            <ColumnDefinition Width="220" MinWidth="180" MaxWidth="280"/>
             <ColumnDefinition Width="Auto"/>
             <ColumnDefinition Width="*"/>
         </Grid.ColumnDefinitions>
@@ -116,7 +116,7 @@
                         </StackPanel>
                     </Button>
                     <Button x:Name="StopRunButton" Style="{StaticResource FlowToolbarPrimaryBtnStyle}"
-                            ToolTip="停止当前流程执行，并发送 PLC 急停（Estop）" Margin="6,0,0,4" Click="StopRun_Click" IsEnabled="False"
+                            ToolTip="停止当前流程执行（不写 PLC 急停）" Margin="6,0,0,4" Click="StopRun_Click" IsEnabled="False"
                             Foreground="#FFB3B3"
                             AutomationProperties.Name="停止执行">
                         <StackPanel Orientation="Horizontal">

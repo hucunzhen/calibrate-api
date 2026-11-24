@@ -38,7 +38,7 @@ namespace CalibOperatorCLI_Example
 
         public FlowHostPage FlowHost => _flowHostPage;
 
-        /// <summary>流程停止等场景写 PLC 急停。</summary>
+        /// <summary>PLC 页急停线圈置位/复位（流程运行/停止不再调用）。</summary>
         public bool TrySetPlcEstop(bool on, out string detail) => _plcPage.TrySetEstop(on, out detail);
 
         public MainWindow()
