@@ -191,6 +191,8 @@ namespace CalibOperatorCLI_Example
                     CmbRecipe.SelectedItem = CmbRecipe.Items.Cast<object>()
                         .First(i => string.Equals(i as string, detected, StringComparison.OrdinalIgnoreCase));
                 UpdateRecipePathHint(detected);
+                // 抑制 SelectionChanged 时不会 Persist；必须写回，否则标定对话框等仍读到旧配方目录（如 chessboard）
+                PersistSelectedRecipe(detected);
             }
             finally
             {

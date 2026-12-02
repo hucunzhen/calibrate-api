@@ -64,7 +64,9 @@ namespace CalibOperatorCLI_Example
             int n = _items.Count;
             if (!string.IsNullOrWhiteSpace(loopTitle))
                 Title = $"循环「{loopTitle}」：选择要执行的轮次";
-            TxtHint.Text = $"共 {n} 轮。勾选后点「执行所选」或「全部执行」，跑完会再次弹出，可重复勾选同一 Index。点「完成循环」才结束选轮，继续后面的节点。";
+            TxtHint.Text =
+                $"共 {n} 轮。勾选后点「执行所选」或「全部执行」，跑完会再次弹出，可重复勾选同一 Index。"
+                + "点「完成循环」结束选轮并继续循环后节点（含 PLC 通知轨迹已下发等）；即使 0 轮也会跑循环后握手。";
 
             BindDisplayChoices(displayChoices, preferredDisplayKey);
 

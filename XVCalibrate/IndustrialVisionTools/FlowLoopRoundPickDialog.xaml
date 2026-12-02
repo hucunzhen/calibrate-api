@@ -18,7 +18,7 @@
                    TextWrapping="Wrap"
                    Foreground="#CCCCCC"
                    Margin="0,0,0,8"
-                   Text="勾选后点「执行所选」跑这些轮，跑完会再次弹出，可重复勾选同一 Index。点「完成循环」才结束选轮，进入循环后的节点。"/>
+                   Text="勾选后点「执行所选」跑这些轮，跑完会再次弹出，可重复勾选同一 Index。点「完成循环」结束选轮并继续循环后节点（含 PLC 通知轨迹已下发等）；0 轮也会跑循环后握手。"/>
         <StackPanel x:Name="DisplayInputRow" DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,12">
             <TextBlock Text="显示输入" VerticalAlignment="Center" Foreground="#CCCCCC" Margin="0,0,8,0"/>
             <ComboBox x:Name="CmbDisplayInput" MinWidth="180" Height="26" VerticalAlignment="Center"/>

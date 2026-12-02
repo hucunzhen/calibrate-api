@@ -1,0 +1,302 @@
+{
+  "Nodes": [
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000a1",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 40,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "In"
+      }
+    },
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000a2",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 140,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "In2"
+      }
+    },
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000a3",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 240,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "In3"
+      }
+    },
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000a4",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 340,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "In4"
+      }
+    },
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000a5",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 440,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "In5"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000005",
+      "TypeId": "halcon_load_shape_model",
+      "X": 480,
+      "Y": 200,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "filePath": "models\\\\shape_model_coarse.shm"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000006",
+      "TypeId": "halcon_coarse_shape_reduce_domain",
+      "X": 720,
+      "Y": 200,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "loopEmit": "false",
+        "candidateIndex": "0",
+        "discardFailedMask": "false",
+        "maskErosionPx": "2",
+        "maskFillDilatePx": "0",
+        "contourLevel": "1",
+        "maxCandidates": "1"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000001",
+      "TypeId": "plc_wait_camera_capture",
+      "X": 480,
+      "Y": 480,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "signalRegister": "",
+        "bit": "0",
+        "timeoutMs": "60000000",
+        "pollIntervalMs": "20",
+        "clearAfter": "true"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000002",
+      "TypeId": "camera_snap",
+      "X": 720,
+      "Y": 480,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "deviceIndex": "0",
+        "targetWidth": "0",
+        "targetHeight": "0"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000003",
+      "TypeId": "intrinsics_undistort_image",
+      "X": 960,
+      "Y": 480,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000004",
+      "TypeId": "chessboard_perspective_warp_image",
+      "X": 1200,
+      "Y": 480,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000007",
+      "TypeId": "halcon_reduce_domain_by_mask",
+      "X": 960,
+      "Y": 200,
+      "Params": {
+        "emitMaskCrop": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "dc100001-0001-4001-8001-000000000008",
+      "TypeId": "composite",
+      "X": 1200,
+      "Y": 200,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "inputPorts": "In,In2,In3,In4,In5",
+        "outputPorts": "Out,Out2",
+        "innerFlowPath": "halcon_coarse_fine_masked.flow.json",
+        "innerFlowJson": "",
+        "bindingsJson": "{}"
+      }
+    },
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000b1",
+      "TypeId": "composite_bind_out",
+      "X": 1500,
+      "Y": 120,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "Out"
+      }
+    },
+    {
+      "Id": "b1000001-0001-4001-8001-0000000000b2",
+      "TypeId": "composite_bind_out",
+      "X": 1500,
+      "Y": 280,
+      "Params": {
+        "enable": "true",
+        "disable": "false",
+        "externalPort": "Out2"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "FromNodeId": "b1000001-0001-4001-8001-0000000000a1",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000001",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "b1000001-0001-4001-8001-0000000000a2",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000006",
+      "ToPort": "CoarseRow"
+    },
+    {
+      "FromNodeId": "b1000001-0001-4001-8001-0000000000a3",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000006",
+      "ToPort": "CoarseColumn"
+    },
+    {
+      "FromNodeId": "b1000001-0001-4001-8001-0000000000a4",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000006",
+      "ToPort": "CoarseAngle"
+    },
+    {
+      "FromNodeId": "b1000001-0001-4001-8001-0000000000a5",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000006",
+      "ToPort": "CoarseScale"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000001",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000002",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000002",
+      "FromPort": "Image",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000003",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000003",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000004",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000004",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000006",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000005",
+      "FromPort": "ModelId",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000006",
+      "ToPort": "ModelId"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000006",
+      "FromPort": "Mask",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000007",
+      "ToPort": "Mask"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000004",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000007",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000007",
+      "FromPort": "Out",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000008",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000006",
+      "FromPort": "CoarseRowOut",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000008",
+      "ToPort": "In2"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000006",
+      "FromPort": "CoarseColumnOut",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000008",
+      "ToPort": "In3"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000006",
+      "FromPort": "CoarseAngleOut",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000008",
+      "ToPort": "In4"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000006",
+      "FromPort": "CoarseScaleOut",
+      "ToNodeId": "dc100001-0001-4001-8001-000000000008",
+      "ToPort": "In5"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000008",
+      "FromPort": "Out",
+      "ToNodeId": "b1000001-0001-4001-8001-0000000000b1",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "dc100001-0001-4001-8001-000000000008",
+      "FromPort": "Out2",
+      "ToNodeId": "b1000001-0001-4001-8001-0000000000b2",
+      "ToPort": "In"
+    }
+  ],
+  "Meta": {
+    "note": "1) loop 位姿生成粗模 Mask；2) 二次听拍/矫正图 reduce_domain；3) 域内粗→精出轨迹。"
+  }
+}

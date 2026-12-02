@@ -1,0 +1,384 @@
+{
+  "Nodes": [
+    {
+      "Id": "a1000001-0001-4001-8001-000000000001",
+      "TypeId": "load_image",
+      "X": 0,
+      "Y": 200,
+      "Params": {
+        "filePath": "models\\\\shape_template_test_input.bmp",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "TypeId": "composite",
+      "X": 640,
+      "Y": 200,
+      "Params": {
+        "inputPorts": "In",
+        "outputPorts": "Out,Out2,Out3,Out4,Out5,Out6",
+        "innerFlowPath": "halcon_coarse_shape_match.flow.json",
+        "innerFlowJson": "",
+        "bindingsJson": "{}",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "TypeId": "flow_loop",
+      "X": 900,
+      "Y": 200,
+      "Params": {
+        "count": "0",
+        "stepValues": "",
+        "itemPorts": "In,In2,In3,In4,In5,In6",
+        "intervalMs": "0",
+        "roundPick": "true",
+        "roundPickDisplay": "In6",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "dc300001-0001-4001-8001-000000000001",
+      "TypeId": "composite",
+      "X": 1185,
+      "Y": 228,
+      "Params": {
+        "inputPorts": "In,In2,In3,In4,In5",
+        "outputPorts": "Out,Out2",
+        "innerFlowPath": "double_check_test.flow.json",
+        "innerFlowJson": "",
+        "bindingsJson": "{}",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "6775f59b-913e-4dee-b635-9344aef3d779",
+      "TypeId": "load_calibration_result",
+      "X": 900,
+      "Y": 480,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "TypeId": "img_to_world",
+      "X": 1418,
+      "Y": 282,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "TypeId": "world_traj_offset",
+      "X": 1541,
+      "Y": 549,
+      "Params": {
+        "interactiveParams": "false",
+        "offsetByBar": "",
+        "closePolyline": "true",
+        "overrunDist": "15",
+        "tailDist": "3",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "TypeId": "polyline_uniform_offset",
+      "X": 1456,
+      "Y": 383,
+      "Params": {
+        "interactiveParams": "false",
+        "offsetDistance": "-2",
+        "closed": "false",
+        "halconMode": "regression_normal",
+        "dumpDiag": "true",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
+      "TypeId": "display",
+      "X": 1660,
+      "Y": 61,
+      "Params": {
+        "enabled": "true",
+        "pointPortCount": "2",
+        "strokeWidth": "0.1",
+        "dotRadius": "0.1",
+        "showPointIndex": "true",
+        "pointLineJoin": "auto",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "79612222-52a4-4d90-8242-4fe2e1076f2b",
+      "TypeId": "flow_sink",
+      "X": 1426,
+      "Y": 80,
+      "Params": {
+        "acceptNull": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f77fdce0-f816-445b-9946-4e56894c7cef",
+      "TypeId": "display",
+      "X": 1895,
+      "Y": 139,
+      "Params": {
+        "enabled": "true",
+        "pointPortCount": "2",
+        "strokeWidth": "0.1",
+        "dotRadius": "0.5",
+        "showPointIndex": "true",
+        "pointLineJoin": "auto",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "69cabe75-d47b-4616-9caf-5797d424c890",
+      "TypeId": "flow_sink",
+      "X": 1809,
+      "Y": 549,
+      "Params": {
+        "acceptNull": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "ed30f603-7e78-4e27-8273-f5884291adfd",
+      "TypeId": "flow_sink",
+      "X": 1180,
+      "Y": 520,
+      "Params": {
+        "acceptNull": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3a97476-8d24-4d10-ab48-66a0b0343001",
+      "TypeId": "intrinsics_undistort_image",
+      "X": 226,
+      "Y": 268,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "0e6235f8-c7d7-4e1b-ad9c-e8be64d756d2",
+      "TypeId": "chessboard_perspective_warp_image",
+      "X": 281,
+      "Y": 431,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "InList"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out2",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In2List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out3",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In3List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out4",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In4List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out5",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In5List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out6",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In6List"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In2",
+      "ToNodeId": "dc300001-0001-4001-8001-000000000001",
+      "ToPort": "In2"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In3",
+      "ToNodeId": "dc300001-0001-4001-8001-000000000001",
+      "ToPort": "In3"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In4",
+      "ToNodeId": "dc300001-0001-4001-8001-000000000001",
+      "ToPort": "In4"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In5",
+      "ToNodeId": "dc300001-0001-4001-8001-000000000001",
+      "ToPort": "In5"
+    },
+    {
+      "FromNodeId": "dc300001-0001-4001-8001-000000000001",
+      "FromPort": "Out",
+      "ToNodeId": "79612222-52a4-4d90-8242-4fe2e1076f2b",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "79612222-52a4-4d90-8242-4fe2e1076f2b",
+      "FromPort": "PointsList",
+      "ToNodeId": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
+      "ToPort": "PointsList"
+    },
+    {
+      "FromNodeId": "6775f59b-913e-4dee-b635-9344aef3d779",
+      "FromPort": "Transform",
+      "ToNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "ToPort": "Transform"
+    },
+    {
+      "FromNodeId": "dc300001-0001-4001-8001-000000000001",
+      "FromPort": "Out",
+      "ToNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "ToPort": "Pixel"
+    },
+    {
+      "FromNodeId": "dc300001-0001-4001-8001-000000000001",
+      "FromPort": "Out2",
+      "ToNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "Out",
+      "ToNodeId": "6775f59b-913e-4dee-b635-9344aef3d779",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "Index",
+      "ToNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "ToPort": "Index"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "Index",
+      "ToNodeId": "ed30f603-7e78-4e27-8273-f5884291adfd",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In",
+      "ToNodeId": "dc300001-0001-4001-8001-000000000001",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "a1000001-0001-4001-8001-000000000001",
+      "FromPort": "Image",
+      "ToNodeId": "f3a97476-8d24-4d10-ab48-66a0b0343001",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "f3a97476-8d24-4d10-ab48-66a0b0343001",
+      "FromPort": "Out",
+      "ToNodeId": "0e6235f8-c7d7-4e1b-ad9c-e8be64d756d2",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "0e6235f8-c7d7-4e1b-ad9c-e8be64d756d2",
+      "FromPort": "Out",
+      "ToNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "0e6235f8-c7d7-4e1b-ad9c-e8be64d756d2",
+      "FromPort": "Out",
+      "ToNodeId": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "FromPort": "World",
+      "ToNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "FromPort": "BarIds",
+      "ToNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "FromPort": "Out",
+      "ToNodeId": "69cabe75-d47b-4616-9caf-5797d424c890",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "FromPort": "Out",
+      "ToNodeId": "f77fdce0-f816-445b-9946-4e56894c7cef",
+      "ToPort": "Points"
+    },
+    {
+      "FromNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "f77fdce0-f816-445b-9946-4e56894c7cef",
+      "ToPort": "PointsList"
+    },
+    {
+      "FromNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "FromPort": "Out",
+      "ToNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "ToPort": "BarIds"
+    }
+  ],
+  "Meta": {
+    "latticeGridRows": "8",
+    "latticeGridCols": "2",
+    "latticeOriginCorner": "top_left",
+    "note": "double-check \u79BB\u7EBF\u6D4B\u8BD5\uFF1A\u9996\u8F6E models/shape_template_test_input.bmp\uFF0C\u6838\u5BF9 models/double_check_test_input2.bmp\uFF1B\u65E0 PLC\u3002"
+  }
+}

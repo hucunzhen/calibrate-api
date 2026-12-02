@@ -2,7 +2,7 @@
   "enableUndistort": true,
   "undistortAlpha": "-1",
   "enablePerspective": true,
-  "viewIndex": 0,
+  "viewIndex": 4,
   "boardCols": 11,
   "boardRows": 8,
   "squareSizeMm": "5",

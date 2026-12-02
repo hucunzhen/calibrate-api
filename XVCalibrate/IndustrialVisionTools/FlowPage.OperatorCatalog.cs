@@ -2179,6 +2179,50 @@ namespace CalibOperatorCLI_Example
             },
             new OperatorDef
             {
+                TypeId = "plc_reset_flow_state",
+                DisplayName = "PLC重置流程状态",
+                Description = "按所选目标写握手寄存器（D800 段数、D801 POU、D803 焊完、D804 已通知）做复位。不修改流程内部 PLC 状态，也不断开连接。whenStates 空=总是写。Fault 不可写。",
+                Category = "输出",
+                Params =
+                {
+                    new OperatorParam
+                    {
+                        Name = "whenStates",
+                        DisplayName = "仅当处于",
+                        DefaultValue = "",
+                        Description = "逗号分隔状态名；空=不限（总是重置）。配置面板可用状态图多选。"
+                    },
+                    new OperatorParam
+                    {
+                        Name = "toState",
+                        DisplayName = "重置为",
+                        DefaultValue = "Disconnected",
+                        Description = "要写成的寄存器组合。Disconnected/Connected=D800/D801/D803/D804 全清。不改内部状态。",
+                        Options = new List<string>
+                        {
+                            "Disconnected", "Connected", "TrajectorySent", "WaitingWeld",
+                            "WeldDone", "HostNotified", "Fault"
+                        }
+                    },
+                    new OperatorParam
+                    {
+                        Name = "ifNotMatch",
+                        DisplayName = "不匹配时",
+                        DefaultValue = "skip",
+                        Description = "当前读回不在「仅当处于」时：skip=不写寄存器；reject=拒绝执行",
+                        Options = new List<string> { "skip", "reject" }
+                    }
+                },
+                Ports =
+                {
+                    new PortDef { Name = "After", Direction = PortDirection.Input, DataType = typeof(object), ColorHex = "#607D8B", IsOptional = true },
+                    new PortDef { Name = "Applied", Direction = PortDirection.Output, DataType = typeof(bool), ColorHex = "#4CAF50" },
+                    new PortDef { Name = "State", Direction = PortDirection.Output, DataType = typeof(string), ColorHex = "#FF9800" },
+                    new PortDef { Name = "Out", Direction = PortDirection.Output, DataType = typeof(object), ColorHex = "#607D8B", IsOptional = true }
+                }
+            },
+            new OperatorDef
+            {
                 TypeId = "plc_read_weld_done",
                 DisplayName = "PLC 读焊接完成",
                 Description = "读取 D803L（PLC→上位机，1=PLC 侧焊接完成）。",
@@ -2293,9 +2337,41 @@ namespace CalibOperatorCLI_Example
             },
             new OperatorDef
             {
+                TypeId = "plc_write_registers",
+                DisplayName = "PLC 批量写寄存器",
+                Description = "一次写入多个 D 区寄存器（信捷 D 区 / D803L 位）。每行：地址=值，或 类型:地址=值。类型可省略（自动推断）。仅 D 区，不支持 HD。",
+                Category = "输出",
+                Params =
+                {
+                    new OperatorParam
+                    {
+                        Name = "writes",
+                        DisplayName = "写寄存器表",
+                        DefaultValue = "D800=0",
+                        Description = "每行一条；可用换行、分号或 | 分隔。# 或 // 为注释。例：D800=3; D801L=1; float:D100=1.5; int32:D900=50000。类型：bit/bool、int16、uint16、int32、float。"
+                    },
+                    new OperatorParam
+                    {
+                        Name = "failOnError",
+                        DisplayName = "失败即中止",
+                        DefaultValue = "true",
+                        Description = "true=任一条写入失败则抛错；false=跳过失败项并在摘要列出",
+                        Options = new List<string> { "true", "false" }
+                    }
+                },
+                Ports =
+                {
+                    new PortDef { Name = "After", Direction = PortDirection.Input, DataType = typeof(object), ColorHex = "#607D8B", IsOptional = true },
+                    new PortDef { Name = "Writes", Direction = PortDirection.Input, DataType = typeof(string), ColorHex = "#9E9E9E", IsOptional = true },
+                    new PortDef { Name = "Out", Direction = PortDirection.Output, DataType = typeof(object), ColorHex = "#607D8B", IsOptional = true },
+                    new PortDef { Name = "WrittenCount", Direction = PortDirection.Output, DataType = typeof(int), ColorHex = "#4CAF50" }
+                }
+            },
+            new OperatorDef
+            {
                 TypeId = "world_traj_offset",
                 DisplayName = "世界轨迹偏置",
-                Description = "在世界坐标(mm)下按条号整条平移焊道，不是沿法向外扩。循环每轮只有一条时，接循环 Index 作为本轮条号再查表；未接 Index 则用点列 BarIds。表中没有的条号不偏置。顺序：偏置 → 闭合折线 → 超程 → 收尾距离。interactiveParams=true 时运行弹出参数窗可改偏置表等。",
+                Description = "在世界坐标(mm)下按条号整条平移焊道，不是沿法向内缩/外扩。须在「轮廓/轨迹均匀外扩」(内缩)之后：img_to_world → 均匀外扩 → 本算子 → send_plc；若在本算子之后内缩，超程会使首尾接缝变大，闭合内缩会退化为开折线（四边不均）。顺序：条号平移 → 闭合折线 → 超程 → 收尾距离。",
                 Category = "输出",
                 Params =
                 {
@@ -3684,9 +3760,18 @@ namespace CalibOperatorCLI_Example
             {
                 TypeId = "halcon_reduce_domain_by_mask",
                 DisplayName = "HALCON Mask域内图",
-                Description = "原图 + 单张填充 Mask → reduce_domain 域内图（每次循环处理一张）。Out=整幅域内图；MaskCrop=仅 Mask 外接矩形。",
+                Description = "原图 + 单张填充 Mask → reduce_domain 域内图（每次循环处理一张）。Out=整幅域内图（域外为0，尺寸不变）；MaskCrop=仅 Mask 外接矩形。",
                 Category = "HALCON",
-                Params = { },
+                Params =
+                {
+                    new OperatorParam
+                    {
+                        Name = "emitMaskCrop",
+                        DisplayName = "输出外接裁剪",
+                        DefaultValue = "false",
+                        Description = "true=始终计算 MaskCrop（便于预览）；false=仅下游接线 MaskCrop 时计算"
+                    }
+                },
                 Ports =
                 {
                     new PortDef { Name = "Image", Direction = PortDirection.Input, DataType = typeof(CalibImage), ColorHex = "#FF9800" },

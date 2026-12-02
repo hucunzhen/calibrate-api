@@ -3,7 +3,7 @@
   "CoordinateUnit": "mm",
   "NinePointCalibrationPath": "D:\\work\\calibrate-api\\flows\\20261028\\models\\calibration_nine_point.json",
   "PreserveRoiAngle": true,
-  "ImagePath": "D:\\work\\calibrate-api\\flows\\v7\\flow_output.bmp",
+  "ImagePath": "D:\\work\\calibrate-api\\flows\\20261028\\flow_output.bmp",
   "ImageWidth": 2592,
   "ImageHeight": 1944,
   "RoiMode": "opentrajectories",
@@ -23,80 +23,80 @@
     {
       "VertexXs": [
         515.8013190094771,
-        524.7879711258324
+        524.801365503092
       ],
       "VertexYs": [
         132.85992660402195,
-        123.87336733673419
+        123.8599730978639
       ],
       "EdgeKinds": [
         "Arc"
       ],
       "ArcViaXs": [
-        522.1558224314449
+        522.1652936577735
       ],
       "ArcViaYs": [
-        130.22784356383966
+        130.2239205107647
       ],
       "IsClosed": false
     },
     {
       "VertexXs": [
         524.7879247014184,
-        515.801312043161
+        515.7879177247144
       ],
       "VertexYs": [
         63.98551021603721,
-        54.99891149041727
+        54.985517192736815
       ],
       "EdgeKinds": [
         "Arc"
       ],
       "ArcViaXs": [
-        522.1558039081681
+        522.1518807988235
       ],
       "ArcViaYs": [
-        57.63102243180526
+        57.62155122878535
       ],
       "IsClosed": false
     },
     {
       "VertexXs": [
         435.6193889384412,
-        426.63278246573054
+        426.61938815651007
       ],
       "VertexYs": [
         54.99890452409582,
-        63.98550943526786
+        63.99890374216089
       ],
       "EdgeKinds": [
         "Arc"
       ],
       "ArcViaXs": [
-        429.2648988851378
+        429.2554276787407
       ],
       "ArcViaYs": [
-        57.63101983932853
+        57.63494294050618
       ],
       "IsClosed": false
     },
     {
       "VertexXs": [
         426.6327832464998,
-        435.61938905560135
+        435.6327833638351
       ],
       "VertexYs": [
         123.87332091208054,
-        132.8599264868618
+        132.8733207947463
       ],
       "EdgeKinds": [
         "Arc"
       ],
       "ArcViaXs": [
-        429.26489919666454
+        429.2688222987892
       ],
       "ArcViaYs": [
-        130.22781070238653
+        130.2372819083933
       ],
       "IsClosed": false
     }
@@ -1298,6 +1298,770 @@
       ],
       "SceneAfterConnectors": [],
       "SceneAfterPreferPick": false
+    },
+    {
+      "Kind": "SceneEdit",
+      "IsFirstVertex": false,
+      "VertexX": 0,
+      "VertexY": 0,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0,
+      "SceneEditLabel": "\u5706\u5F27\u6BB5 #1 R=100.9px",
+      "SceneBeforeNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneBeforePaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.7879711258324
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.87336733673419
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558224314449
+          ],
+          "ArcViaYs": [
+            130.22784356383966
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.63278246573054
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.98550943526786
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2648988851378
+          ],
+          "ArcViaYs": [
+            57.63101983932853
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.61938905560135
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8599264868618
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.26489919666454
+          ],
+          "ArcViaYs": [
+            130.22781070238653
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneBeforeConnectors": [],
+      "SceneBeforePreferPick": true,
+      "SceneAfterNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneAfterPaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.7879711258324
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.87336733673419
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558224314449
+          ],
+          "ArcViaYs": [
+            130.22784356383966
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.63278246573054
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.98550943526786
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2648988851378
+          ],
+          "ArcViaYs": [
+            57.63101983932853
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneAfterConnectors": [],
+      "SceneAfterPreferPick": true
+    },
+    {
+      "Kind": "SceneEdit",
+      "IsFirstVertex": false,
+      "VertexX": 0,
+      "VertexY": 0,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0,
+      "SceneEditLabel": "\u5706\u5F27\u6BB5 #1 R=100.9px",
+      "SceneBeforeNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneBeforePaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.7879711258324
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.87336733673419
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558224314449
+          ],
+          "ArcViaYs": [
+            130.22784356383966
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.63278246573054
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.98550943526786
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2648988851378
+          ],
+          "ArcViaYs": [
+            57.63101983932853
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneBeforeConnectors": [],
+      "SceneBeforePreferPick": true,
+      "SceneAfterNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneAfterPaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.801365503092
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.8599730978639
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1652936577735
+          ],
+          "ArcViaYs": [
+            130.2239205107647
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.63278246573054
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.98550943526786
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2648988851378
+          ],
+          "ArcViaYs": [
+            57.63101983932853
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneAfterConnectors": [],
+      "SceneAfterPreferPick": true
+    },
+    {
+      "Kind": "SceneEdit",
+      "IsFirstVertex": false,
+      "VertexX": 0,
+      "VertexY": 0,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0,
+      "SceneEditLabel": "\u5706\u5F27\u6BB5 #1 R=100.9px",
+      "SceneBeforeNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneBeforePaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.801365503092
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.8599730978639
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1652936577735
+          ],
+          "ArcViaYs": [
+            130.2239205107647
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.63278246573054
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.98550943526786
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2648988851378
+          ],
+          "ArcViaYs": [
+            57.63101983932853
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneBeforeConnectors": [],
+      "SceneBeforePreferPick": true,
+      "SceneAfterNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneAfterPaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.801365503092
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.8599730978639
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1652936577735
+          ],
+          "ArcViaYs": [
+            130.2239205107647
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.61938815651007
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.99890374216089
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2554276787407
+          ],
+          "ArcViaYs": [
+            57.63494294050618
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneAfterConnectors": [],
+      "SceneAfterPreferPick": true
+    },
+    {
+      "Kind": "SceneEdit",
+      "IsFirstVertex": false,
+      "VertexX": 0,
+      "VertexY": 0,
+      "EdgeKind": "Line",
+      "AddedResumeVertex": false,
+      "ResumeVertexX": 0,
+      "ResumeVertexY": 0,
+      "SceneEditLabel": "\u5706\u5F27\u6BB5 #1 R=100.9px",
+      "SceneBeforeNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneBeforePaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.801365503092
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.8599730978639
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1652936577735
+          ],
+          "ArcViaYs": [
+            130.2239205107647
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.801312043161
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.99891149041727
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1558039081681
+          ],
+          "ArcViaYs": [
+            57.63102243180526
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.61938815651007
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.99890374216089
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2554276787407
+          ],
+          "ArcViaYs": [
+            57.63494294050618
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneBeforeConnectors": [],
+      "SceneBeforePreferPick": true,
+      "SceneAfterNames": [
+        "\u8F68\u8FF9 1",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E",
+        "\u8F68\u8FF9 1\u00B7\u540E"
+      ],
+      "SceneAfterPaths": [
+        {
+          "VertexXs": [
+            515.8013190094771,
+            524.801365503092
+          ],
+          "VertexYs": [
+            132.85992660402195,
+            123.8599730978639
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1652936577735
+          ],
+          "ArcViaYs": [
+            130.2239205107647
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            524.7879247014184,
+            515.7879177247144
+          ],
+          "VertexYs": [
+            63.98551021603721,
+            54.985517192736815
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            522.1518807988235
+          ],
+          "ArcViaYs": [
+            57.62155122878535
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            435.6193889384412,
+            426.61938815651007
+          ],
+          "VertexYs": [
+            54.99890452409582,
+            63.99890374216089
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2554276787407
+          ],
+          "ArcViaYs": [
+            57.63494294050618
+          ],
+          "IsClosed": false
+        },
+        {
+          "VertexXs": [
+            426.6327832464998,
+            435.6327833638351
+          ],
+          "VertexYs": [
+            123.87332091208054,
+            132.8733207947463
+          ],
+          "EdgeKinds": [
+            "Arc"
+          ],
+          "ArcViaXs": [
+            429.2688222987892
+          ],
+          "ArcViaYs": [
+            130.2372819083933
+          ],
+          "IsClosed": false
+        }
+      ],
+      "SceneAfterConnectors": [],
+      "SceneAfterPreferPick": true
     }
   ],
   "OpenTrajectoryRedo": []

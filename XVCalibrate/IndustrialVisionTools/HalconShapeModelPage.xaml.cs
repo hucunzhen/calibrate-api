@@ -520,7 +520,16 @@ namespace CalibOperatorCLI_Example
 
         private void BtnEditRecipeCalibrationDefaults_Click(object sender, RoutedEventArgs e)
         {
-            string? recipeDir = FlowRecipeCatalog.TryGetSelectedRecipeDirectory();
+            // 以界面当前配方名为准（勿只信 settings：切 Tab 同步下拉时曾未 Persist，会错到 chessboard 等旧目录）
+            string? recipeName = Window.GetWindow(this) is MainWindow mainWin
+                ? mainWin.GetSelectedRecipeName()
+                : null;
+            if (string.IsNullOrWhiteSpace(recipeName))
+                recipeName = FlowRecipeUiSettings.Load().SelectedRecipe;
+
+            string? recipeDir = !string.IsNullOrWhiteSpace(recipeName)
+                ? FlowRecipeCatalog.TryGetRecipeDirectory(recipeName)
+                : FlowRecipeCatalog.TryGetSelectedRecipeDirectory();
             if (string.IsNullOrWhiteSpace(recipeDir) || !Directory.Exists(recipeDir))
             {
                 MessageBox.Show(
@@ -532,9 +541,9 @@ namespace CalibOperatorCLI_Example
                 return;
             }
 
-            string recipeName = Window.GetWindow(this) is MainWindow main
-                ? main.GetSelectedRecipeName() ?? IoPath.GetFileName(recipeDir)
-                : IoPath.GetFileName(recipeDir);
+            recipeName = string.IsNullOrWhiteSpace(recipeName)
+                ? IoPath.GetFileName(recipeDir)
+                : recipeName.Trim();
 
             var dlg = new RecipeCameraCorrectionDialog(recipeDir, recipeName)
             {

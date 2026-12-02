@@ -68,6 +68,11 @@ namespace CalibOperatorCLI_Example
                                 if (ms > max) max = ms;
                                 if (domain.Width != w || domain.Height != h)
                                     return (sum / n, max, false);
+                                // 域外必须为 0（与 Out 语义一致）
+                                var d0 = domain.GetNativeStruct();
+                                if (Marshal.ReadByte(d0.data, 0) != 0
+                                    || Marshal.ReadByte(d0.data, w * h - 1) != 0)
+                                    return (sum / n, max, false);
                             }
 
                             return (sum / n, max, true);
@@ -82,6 +87,7 @@ namespace CalibOperatorCLI_Example
                 Console.WriteLine($"  reduce_domain {w}x{h} avg={avgMs:F1}ms max={maxMs:F1}ms");
                 int fails = 0;
                 fails += Check("域内图尺寸保持全图", () => ok);
+                fails += Check("域外像素为 0", () => ok);
                 // 旧路径约 150ms+/次；内存路径目标远低于 80ms（弱机也留余量）
                 fails += Check($"reduce_domain 平均 < 80ms (实际 {avgMs:F1})", () => avgMs < 80.0);
                 return fails;

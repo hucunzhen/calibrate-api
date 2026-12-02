@@ -205,6 +205,8 @@ namespace CalibOperatorCLI_Example
         private XinJETcpNet? _flowPlc;
         private bool _flowPlcConnected;
         private static PlcConfig? _flowPlcConfig;
+        /// <summary>单次 Run 作用域 PLC 握手状态（默认 Disconnected；由 PLC 算子推进）。</summary>
+        private readonly FlowPlcStateContext _plcFlowContext = new();
         /// <summary>组合算子执行子流程时，子图内已连线的 (节点Id, 输出端口名)。</summary>
         private HashSet<(Guid NodeId, string Port)>? _compositeInnerWiredOutputs;
         /// <summary>send_plc 分批下发时已在批内执行过的下游节点，主流程调度跳过避免重复。</summary>
@@ -2289,8 +2291,8 @@ namespace CalibOperatorCLI_Example
             _canvasPanStart = screenPos;
             _canvasPanX0 = _canvasTranslate.X;
             _canvasPanY0 = _canvasTranslate.Y;
-            FlowCanvas.CaptureMouse();
-            FlowCanvas.Cursor = Cursors.ScrollAll;
+            FlowCanvasHost.CaptureMouse();
+            FlowCanvasHost.Cursor = Cursors.ScrollAll;
         }
 
         private void FlowCanvas_PreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
@@ -2330,8 +2332,8 @@ namespace CalibOperatorCLI_Example
             if (_isPanningCanvas)
             {
                 _isPanningCanvas = false;
-                FlowCanvas.ReleaseMouseCapture();
-                FlowCanvas.Cursor = null;
+                FlowCanvasHost.ReleaseMouseCapture();
+                FlowCanvasHost.Cursor = null;
                 e.Handled = true;
             }
 
@@ -3887,9 +3889,12 @@ namespace CalibOperatorCLI_Example
             out Point2D[] outPts,
             out int[] outBarIds)
         {
-            // 整段已围成一圈：按条拆开会变成开折线（LeftNormal≈内缩），必须整环外扩
-            if (barIds == null || barIds.Length != pts.Length
-                || PolylineUniformOffset.LooksClosedRing(pts))
+            // 多 Bar 并列时须按条分段，即使整段点列几何上像闭合环。
+            bool splitByBar = barIds != null && barIds.Length == pts.Length && BarIdsHaveMultipleRuns(barIds);
+            // 单条围成闭合环：不按条拆（否则变开折线 LeftNormal），走整环 HALCON 平行轮廓。
+            if (!splitByBar
+                && (barIds == null || barIds.Length != pts.Length
+                    || PolylineUniformOffset.LooksClosedRing(pts)))
             {
                 outPts = HalconFlowBridge.OffsetPointPolylineHalcon(pts, distance, halconMode, closed);
                 outBarIds = new int[outPts.Length];
@@ -9047,6 +9052,11 @@ namespace CalibOperatorCLI_Example
                         loopNode.ResultSummary = "完成循环（0 轮）";
                         SetNodeStatus(loopNode, false);
                         UpdateNodeSummary(loopNode);
+
+                        // 0 轮时 per-round 的 flow_sink 从未执行，LOOP-POST 上挂的
+                        // 「PLC 通知轨迹已下发」等 After 链会缺上游 Out。写选轮结束哨兵并跑一层 sink。
+                        await FlushRoundPickEmptyLoopSinksAsync(
+                            loopNode, perRoundNodes, executedNodeIds, repeatCount, scopeTag);
                     }
                 }
                 else
@@ -9128,6 +9138,48 @@ namespace CalibOperatorCLI_Example
                    || v.Equals("dialog", StringComparison.OrdinalIgnoreCase)
                    || v.Equals("on", StringComparison.OrdinalIgnoreCase)
                    || v.Equals("1", StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 弹窗选轮直接「完成循环」且 0 轮：写 loop 收尾输出，并执行本层 flow_sink/points_sink 一次，
+        /// 供 LOOP-POST（如 PLC 通知轨迹已下发）拿到 After。须在 ExitFlowLoopSinkAccumulate 之前调用。
+        /// </summary>
+        private async System.Threading.Tasks.Task FlushRoundPickEmptyLoopSinksAsync(
+            FlowNode loopNode,
+            IReadOnlyList<FlowNode> perRoundNodes,
+            HashSet<Guid> executedNodeIds,
+            int repeatCount,
+            string scopeTag)
+        {
+            loopNode.Outputs["Out"] = true;
+            loopNode.Outputs["Index"] = 0;
+            loopNode.Outputs["Count"] = repeatCount;
+
+            var sinks = perRoundNodes
+                .Where(n => n.Def.TypeId is "flow_sink" or "points_sink")
+                .ToList();
+            if (sinks.Count == 0)
+            {
+                AppendLog($"[{scopeTag}][LOOP] 选轮 0 轮收尾：无本层 sink，仍写 Out=true 供循环后节点");
+                return;
+            }
+
+            AppendLog($"[{scopeTag}][LOOP] 选轮 0 轮收尾：执行 {sinks.Count} 个 sink，供循环后 PLC 通知等");
+            foreach (var sink in sinks)
+            {
+                ThrowIfExecutionCancelled();
+                if (_skipFlowRunNodeIds != null && _skipFlowRunNodeIds.Contains(sink.Id))
+                    continue;
+                try
+                {
+                    await ExecuteNodeForRunAsync(sink, $"{scopeTag}-LOOP-EMPTY");
+                    executedNodeIds.Add(sink.Id);
+                }
+                catch (Exception ex)
+                {
+                    AppendLog($"[{scopeTag}][LOOP-EMPTY][ERROR] {sink.Def.DisplayName}: {ex.Message}", true);
+                }
+            }
         }
 
         private async System.Threading.Tasks.Task<(FlowLoopRoundPickChoice Choice, int[] Selected)> PromptFlowLoopRoundPickAsync(
@@ -10319,6 +10371,9 @@ namespace CalibOperatorCLI_Example
             {
                 throw new FlowExecutionGracefulStopException($"节点已禁用，后续已停止: {node.Def.DisplayName}");
             }
+
+            RefreshPlcFlowContextFromPlc(node.Def.DisplayName);
+            EnforceAcceptedPlcStatesOrThrow(node);
 
             try
             {
@@ -14093,24 +14148,38 @@ namespace CalibOperatorCLI_Example
 
                     case "plc_set_weld_done_to_plc":
                     {
-                        _ = RequireFlowPlcD();
-                        string flagReg = ResolveFlowPlcRegister(
-                            node.Params.GetValueOrDefault("flagRegister"),
-                            "WeldDoneHostFlag",
-                            "D804L");
-                        int bit = int.TryParse(node.Params.GetValueOrDefault("bit"), out var sb) ? sb : 0;
-                        FlowWritePlcBit(flagReg, bit, true);
-                        node.Outputs["Signaled"] = true;
-                        node.ResultSummary = $"轨迹已下发通知 {flagReg}.bit{bit} = 1 (上位机→PLC)";
+                        try
+                        {
+                            _ = RequireFlowPlcD();
+                            string flagReg = ResolveFlowPlcRegister(
+                                node.Params.GetValueOrDefault("flagRegister"),
+                                "WeldDoneHostFlag",
+                                "D804L");
+                            int bit = int.TryParse(node.Params.GetValueOrDefault("bit"), out var sb) ? sb : 0;
+                            FlowWritePlcBit(flagReg, bit, true);
+                            node.Outputs["Signaled"] = true;
+                            node.ResultSummary = $"轨迹已下发通知 {flagReg}.bit{bit} = 1 (上位机→PLC)";
+                        }
+                        catch (Exception)
+                        {
+                            throw;
+                        }
                         break;
                     }
 
                     case "plc_connect":
                     {
-                        XinJETcpNet plc = EnsureFlowPlcConnectedFromNodeParams(node.Params);
-                        node.Outputs["Connected"] = true;
-                        string via = (_flowPlc != null && _flowPlcConnected) ? "Flow" : PlcXinjeSession.DescribeActive();
-                        node.ResultSummary = $"PLC 已连接 ({via}, {plc.IpAddress}:{plc.Port})";
+                        try
+                        {
+                            XinJETcpNet plc = EnsureFlowPlcConnectedFromNodeParams(node.Params);
+                            node.Outputs["Connected"] = true;
+                            string via = (_flowPlc != null && _flowPlcConnected) ? "Flow" : PlcXinjeSession.DescribeActive();
+                            node.ResultSummary = $"PLC 已连接 ({via}, {plc.IpAddress}:{plc.Port})";
+                        }
+                        catch (Exception)
+                        {
+                            throw;
+                        }
                         break;
                     }
 
@@ -14124,26 +14193,113 @@ namespace CalibOperatorCLI_Example
                         break;
                     }
 
-                    case "plc_pou_enable":
+                    case "plc_reset_flow_state":
                     {
-                        _ = RequireFlowPlcD();
+                        string whenRaw = node.Params.GetValueOrDefault("whenStates", "") ?? "";
+                        string toRaw = node.Params.GetValueOrDefault("toState", "Disconnected") ?? "Disconnected";
+                        string ifNotMatch = (node.Params.GetValueOrDefault("ifNotMatch", "skip") ?? "skip").Trim();
+                        bool rejectOnMiss = ifNotMatch.Equals("reject", StringComparison.OrdinalIgnoreCase);
 
-                        bool enabled;
-                        if (inputs.TryGetValue("Enable", out var enObj) && enObj is bool eb)
-                            enabled = eb;
+                        if (!FlowPlcStateContext.TryResolveReset(
+                                _plcFlowContext.State, whenRaw, toRaw,
+                                out var toState, out bool matched, out string resolveErr))
+                            throw new InvalidOperationException(resolveErr);
+
+                        PlcFlowState before = _plcFlowContext.State;
+                        bool applied = false;
+                        if (!matched)
+                        {
+                            if (rejectOnMiss)
+                            {
+                                string msg =
+                                    $"PLC重置流程状态拒绝: 当前={before}，仅当处于={FlowPlcStateContext.FormatAcceptedSummary(FlowPlcStateContext.ParseAcceptedStates(whenRaw))}";
+                                AppendLog($"[PLC-CTX] {msg}", true);
+                                throw new FlowExecutionGracefulStopException(msg);
+                            }
+
+                            AppendLog($"[PLC] 重置跳过写寄存器: 当前读回={before} 不在 whenStates");
+                        }
                         else
                         {
-                            string enParam = (node.Params.GetValueOrDefault("enable", "ON") ?? "ON").Trim();
-                            enabled = enParam.Equals("ON", StringComparison.OrdinalIgnoreCase)
-                                || enParam == "1"
-                                || enParam.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            WritePlcHandshakeForTargetState(toState);
+                            applied = true;
                         }
 
-                        string regLabel = node.Params.GetValueOrDefault("enableRegister", "D801L")?.Trim() ?? "D801L";
-                        FlowWritePlcBit(regLabel, 0, enabled);
+                        node.Outputs["Applied"] = applied;
+                        node.Outputs["State"] = applied ? toState.ToString() : before.ToString();
+                        if (inputs.TryGetValue("After", out var afterReset))
+                            node.Outputs["Out"] = afterReset;
+                        node.ResultSummary = applied
+                            ? $"已写握手寄存器 → {toState}（未改内部状态）"
+                            : $"跳过写寄存器（当前读回 {before}）";
+                        break;
+                    }
 
-                        node.Outputs["Enabled"] = enabled;
-                        node.ResultSummary = $"POU使能 {(enabled ? "ON" : "OFF")} → {regLabel}";
+                    case "plc_pou_enable":
+                    {
+                        try
+                        {
+                            _ = RequireFlowPlcD();
+
+                            bool enabled;
+                            if (inputs.TryGetValue("Enable", out var enObj) && enObj is bool eb)
+                                enabled = eb;
+                            else
+                            {
+                                string enParam = (node.Params.GetValueOrDefault("enable", "ON") ?? "ON").Trim();
+                                enabled = enParam.Equals("ON", StringComparison.OrdinalIgnoreCase)
+                                    || enParam == "1"
+                                    || enParam.Equals("true", StringComparison.OrdinalIgnoreCase);
+                            }
+
+                            string regLabel = node.Params.GetValueOrDefault("enableRegister", "D801L")?.Trim() ?? "D801L";
+                            FlowWritePlcBit(regLabel, 0, enabled);
+
+                            node.Outputs["Enabled"] = enabled;
+                            node.ResultSummary = $"POU使能 {(enabled ? "ON" : "OFF")} → {regLabel}";
+                        }
+                        catch (Exception)
+                        {
+                            throw;
+                        }
+                        break;
+                    }
+
+                    case "plc_write_registers":
+                    {
+                        XinJETcpNet plcBulk = RequireFlowPlcD();
+                        string writesRaw = node.Params.GetValueOrDefault("writes", "") ?? "";
+                        if (inputs.TryGetValue("Writes", out var wObj) && wObj is string ws && !string.IsNullOrWhiteSpace(ws))
+                            writesRaw = ws;
+
+                        var entries = FlowPlcBulkWriteHelper.ParseWritesTable(writesRaw);
+                        bool failOnError = TryParseBoolConfig(node.Params.GetValueOrDefault("failOnError"), true);
+
+                        int ok = 0;
+                        var parts = new List<string>(entries.Count);
+                        var errors = new List<string>();
+                        foreach (var entry in entries)
+                        {
+                            try
+                            {
+                                FlowPlcBulkWriteHelper.WriteOne(plcBulk, entry);
+                                ok++;
+                                parts.Add(FlowPlcBulkWriteHelper.FormatSummaryLine(entry));
+                            }
+                            catch (Exception ex)
+                            {
+                                if (failOnError)
+                                    throw;
+                                errors.Add($"{entry.Address}: {ex.Message}");
+                            }
+                        }
+
+                        if (inputs.TryGetValue("After", out var afterObj))
+                            node.Outputs["Out"] = afterObj;
+                        node.Outputs["WrittenCount"] = ok;
+                        node.ResultSummary = errors.Count == 0
+                            ? $"已写 {ok}/{entries.Count}：{string.Join("; ", parts)}"
+                            : $"已写 {ok}/{entries.Count}；失败 {errors.Count}：{string.Join("; ", errors)}";
                         break;
                     }
 
@@ -15248,15 +15404,24 @@ namespace CalibOperatorCLI_Example
                         if (inputs["Mask"] is not CalibImage maskImg)
                             throw new InvalidOperationException("HALCON Mask域内图: 缺少单张 Mask");
 
-                        bool computeMaskCrop = ShouldEmitCalibrationOutput(node, "MaskCrop", compositeInnerFlowBaseDir);
+                        bool emitMaskCrop = TryParseBoolConfig(
+                            node.Params.GetValueOrDefault("emitMaskCrop"), false);
+                        bool computeMaskCrop = emitMaskCrop
+                            || ShouldEmitCalibrationOutput(node, "MaskCrop", compositeInnerFlowBaseDir);
                         HalconFlowBridge.ReduceDomainByMask(
                             srcImg, maskImg, out CalibImage domainOut, out CalibImage maskCrop, computeMaskCrop);
                         node.Outputs["Out"] = domainOut;
                         if (computeMaskCrop)
                             node.Outputs["MaskCrop"] = maskCrop;
+                        double maskCov = HalconFlowBridge.EstimateBinaryMaskCoverage(maskImg);
+                        string covText = maskCov >= 0.999
+                            ? "（Mask≈整幅，请查位姿/回退框）"
+                            : maskCov >= 0.5
+                                ? $"（Mask覆盖 {maskCov:P0}，偏大）"
+                                : $"（Mask覆盖 {maskCov:P0}）";
                         node.ResultSummary = computeMaskCrop
-                            ? $"reduce_domain {domainOut.Width}×{domainOut.Height}；Mask区域 {maskCrop.Width}×{maskCrop.Height}"
-                            : $"reduce_domain {domainOut.Width}×{domainOut.Height}";
+                            ? $"reduce_domain {domainOut.Width}×{domainOut.Height}{covText}；MaskCrop {maskCrop.Width}×{maskCrop.Height}"
+                            : $"reduce_domain {domainOut.Width}×{domainOut.Height}{covText}";
                         break;
 #else
                         throw new InvalidOperationException("HALCON Mask域内图: 需要 HALCON 支持编译");
@@ -16637,6 +16802,156 @@ namespace CalibOperatorCLI_Example
         }
 
         /// <summary>
+        /// 只通过读 PLC 握手寄存器更新上下文。算子写寄存器后，下一次读回才推进状态。
+        /// 优先级：未连接 / 读失败(Fault) / D803 / D804 / D801 / D800&gt;0 / 已连接。
+        /// </summary>
+        private void RefreshPlcFlowContextFromPlc(string reason)
+        {
+            bool connected = (_flowPlc != null && _flowPlcConnected) || PlcXinjeSession.Active != null;
+            PlcFlowState next;
+            string detail;
+            if (!connected)
+            {
+                next = PlcFlowState.Disconnected;
+                detail = "未连接";
+            }
+            else
+            {
+                try
+                {
+                    XinJETcpNet plc = RequireFlowPlcD();
+                    string segReg = ResolveFlowPlcRegister(null, "SegmentCount", "D800");
+                    var cnt = PlcGvarModbus.ReadSegmentCount(plc, segReg);
+                    if (!cnt.IsSuccess)
+                        throw new InvalidOperationException(
+                            $"读段数失败({segReg}): {PlcGvarModbus.FormatOperateFailure(cnt)}");
+
+                    bool pou = FlowReadPlcBit(ResolveFlowPlcRegister(null, "PouEnable", "D801L"), 0);
+                    bool weld = FlowReadPlcBit(ResolveFlowPlcRegister(null, "WeldDoneFlag", "D803L"), 0);
+                    bool host = FlowReadPlcBit(ResolveFlowPlcRegister(null, "WeldDoneHostFlag", "D804L"), 0);
+                    next = FlowPlcStateContext.Derive(new FlowPlcStateContext.HandshakeSnapshot
+                    {
+                        Connected = true,
+                        SegmentCount = cnt.Content,
+                        PouEnable = pou,
+                        WeldDone = weld,
+                        HostNotified = host
+                    });
+                    detail = $"D800={cnt.Content} D801={(pou ? 1 : 0)} D803={(weld ? 1 : 0)} D804={(host ? 1 : 0)}";
+                }
+                catch (Exception ex)
+                {
+                    next = PlcFlowState.Fault;
+                    detail = ex.Message;
+                }
+            }
+
+            if (next == _plcFlowContext.State && string.Equals(_plcFlowContext.Detail, detail, StringComparison.Ordinal))
+                return;
+
+            _plcFlowContext.Set(next, detail);
+            AppendLog($"[PLC-CTX] 读回 {next} ({detail}) @{reason}");
+            UpdatePlcStatePanel();
+        }
+
+        private void UpdatePlcStatePanel()
+        {
+            if (PlcStateBox == null)
+                return;
+            string text =
+                $"{_plcFlowContext.State}  {FlowPlcStateContext.DisplayName(_plcFlowContext.State)}\n"
+                + (string.IsNullOrWhiteSpace(_plcFlowContext.Detail) ? "" : _plcFlowContext.Detail);
+            var color = _plcFlowContext.State switch
+            {
+                PlcFlowState.Fault => Colors.OrangeRed,
+                PlcFlowState.Disconnected => Color.FromRgb(0x9A, 0x9A, 0x9A),
+                PlcFlowState.WeldDone or PlcFlowState.HostNotified => Colors.LightGreen,
+                PlcFlowState.WaitingWeld or PlcFlowState.TrajectorySent => Colors.Gold,
+                _ => Color.FromRgb(0xD4, 0xD4, 0xD4)
+            };
+            PlcStateBox.Dispatcher.Invoke(() =>
+            {
+                PlcStateBox.Text = text;
+                PlcStateBox.Foreground = new SolidColorBrush(color);
+            });
+        }
+
+        /// <summary>只写握手寄存器，不改 _plcFlowContext，不断开连接。不写急停。</summary>
+        private void WritePlcHandshakeForTargetState(PlcFlowState to)
+        {
+            if (to == PlcFlowState.Fault)
+                throw new InvalidOperationException("Fault 不能写入，只在读 PLC 失败时出现");
+
+            _ = RequireFlowPlcD();
+            string segReg = ResolveFlowPlcRegister(null, "SegmentCount", "D800");
+            string pouReg = ResolveFlowPlcRegister(null, "PouEnable", "D801L");
+            string weldReg = ResolveFlowPlcRegister(null, "WeldDoneFlag", "D803L");
+            string hostReg = ResolveFlowPlcRegister(null, "WeldDoneHostFlag", "D804L");
+
+            void WriteCount(short n)
+            {
+                XinJETcpNet plc = RequireFlowPlcD();
+                var wr = PlcGvarModbus.WriteSegmentCount(plc, segReg, n);
+                if (!wr.IsSuccess)
+                    throw new InvalidOperationException(
+                        $"写段数失败({segReg}={n}): {PlcGvarModbus.FormatOperateFailure(wr)}");
+            }
+
+            switch (to)
+            {
+                case PlcFlowState.Disconnected:
+                case PlcFlowState.Connected:
+                    WriteCount(0);
+                    FlowWritePlcBit(pouReg, 0, false);
+                    FlowWritePlcBit(weldReg, 0, false);
+                    FlowWritePlcBit(hostReg, 0, false);
+                    break;
+                case PlcFlowState.TrajectorySent:
+                    FlowWritePlcBit(pouReg, 0, false);
+                    FlowWritePlcBit(weldReg, 0, false);
+                    FlowWritePlcBit(hostReg, 0, false);
+                    {
+                        XinJETcpNet plc = RequireFlowPlcD();
+                        var cur = PlcGvarModbus.ReadSegmentCount(plc, segReg);
+                        if (!cur.IsSuccess || cur.Content <= 0)
+                            WriteCount(1);
+                    }
+                    break;
+                case PlcFlowState.WaitingWeld:
+                    FlowWritePlcBit(pouReg, 0, true);
+                    FlowWritePlcBit(weldReg, 0, false);
+                    FlowWritePlcBit(hostReg, 0, false);
+                    break;
+                case PlcFlowState.WeldDone:
+                    FlowWritePlcBit(weldReg, 0, true);
+                    break;
+                case PlcFlowState.HostNotified:
+                    FlowWritePlcBit(hostReg, 0, true);
+                    FlowWritePlcBit(weldReg, 0, false);
+                    break;
+                default:
+                    throw new InvalidOperationException($"不支持写入的 PLC 状态: {to}");
+            }
+        }
+
+        private void EnforceAcceptedPlcStatesOrThrow(FlowNode node)
+        {
+            var accepted = FlowPlcStateContext.ParseAcceptedStates(
+                node.Params.GetValueOrDefault(FlowPlcStateContext.AcceptedStatesParamName));
+            if (accepted.Count == 0)
+                return;
+
+            if (FlowPlcStateContext.IsAccepted(_plcFlowContext.State, accepted))
+                return;
+
+            string msg =
+                $"PLC 状态不符，拒绝执行「{node.Def.DisplayName}」: 当前={_plcFlowContext.State}，可接受={FlowPlcStateContext.FormatAcceptedSummary(accepted)}";
+            AppendLog($"[PLC-CTX] 拒绝: {msg}", true);
+            node.ErrorMessage = msg;
+            throw new FlowExecutionGracefulStopException(msg);
+        }
+
+        /// <summary>
         /// 运行时弹窗改参：interactiveParams=true 时弹出；取消则抛出 OperationCanceledException。
         /// </summary>
         private void PromptInteractiveOperatorParamsIfEnabled(FlowNode node, string opLabel)
@@ -16669,8 +16984,7 @@ namespace CalibOperatorCLI_Example
             var editableParams = node.Def.Params
                 .Where(p => excludeParamNames == null || !excludeParamNames.Contains(p.Name))
                 .ToList();
-            if (editableParams.Count == 0)
-                return true;
+            // 即使无算子参数，仍可配置通用元参数 acceptedPlcStates
 
             bool compositeUi = node.Def.TypeId == "composite";
             bool trajOffsetUi = node.Def.TypeId is "world_traj_offset" or "polyline_uniform_offset";
@@ -16686,10 +17000,10 @@ namespace CalibOperatorCLI_Example
                 Title = title,
                 Width = compositeUi || trajOffsetUi ? 680 : 520,
                 Height = compositeUi
-                    ? Math.Min(420 + editableParams.Count * 72, 720)
+                    ? Math.Min(420 + Math.Max(editableParams.Count, 1) * 72, 720)
                     : trajOffsetUi
-                        ? Math.Min(160 + editableParams.Count * 88, 720)
-                        : Math.Min(80 + editableParams.Count * 78, 620),
+                        ? Math.Min(160 + Math.Max(editableParams.Count, 1) * 88, 720)
+                        : Math.Min(120 + Math.Max(editableParams.Count, 1) * 78, 620),
                 MinWidth = compositeUi || trajOffsetUi ? 540 : 440,
                 MinHeight = compositeUi ? 360 : 220,
                 WindowStartupLocation = WindowStartupLocation.CenterOwner,
@@ -16933,6 +17247,25 @@ namespace CalibOperatorCLI_Example
                             pathBox.Text = FormatPathForFlowParam(ofd.FileName);
                     };
                 }
+                else if (param.Name == "whenStates" && node.Def.TypeId == "plc_reset_flow_state")
+                {
+                    browseBtn = new Button
+                    {
+                        Content = "状态图",
+                        MinWidth = 52,
+                        Margin = new Thickness(6, 0, 0, 0),
+                        VerticalAlignment = VerticalAlignment.Center,
+                        Padding = new Thickness(6, 2, 6, 2)
+                    };
+                    browseBtn.Click += (_, _) =>
+                    {
+                        if (input is not TextBox tb)
+                            return;
+                        var dlg = new PlcStateDiagramDialog(tb.Text) { Owner = win };
+                        if (dlg.ShowDialog() == true)
+                            tb.Text = dlg.AcceptedStatesSerialized ?? "";
+                    };
+                }
 
                 DockPanel.SetDock(label, Dock.Left);
                 DockPanel.SetDock(input, Dock.Left);
@@ -16962,6 +17295,59 @@ namespace CalibOperatorCLI_Example
 
                 fieldsPanel.Children.Add(paramBlock);
             }
+
+            string acceptedPlcDraft = node.Params.GetValueOrDefault(FlowPlcStateContext.AcceptedStatesParamName, "") ?? "";
+            var plcStateSummary = new TextBlock
+            {
+                Text = "可接受PLC状态: " + FlowPlcStateContext.FormatAcceptedSummary(
+                    FlowPlcStateContext.ParseAcceptedStates(acceptedPlcDraft)),
+                VerticalAlignment = VerticalAlignment.Center,
+                FontFamily = new FontFamily("Consolas"),
+                FontSize = 11,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 8, 0)
+            };
+            var plcStatePickBtn = new Button
+            {
+                Content = "从状态图选择…",
+                MinWidth = 120,
+                Height = 28,
+                Padding = new Thickness(8, 2, 8, 2),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            plcStatePickBtn.Click += (_, _) =>
+            {
+                var dlg = new PlcStateDiagramDialog(acceptedPlcDraft)
+                {
+                    Owner = win
+                };
+                if (dlg.ShowDialog() == true)
+                {
+                    acceptedPlcDraft = dlg.AcceptedStatesSerialized ?? "";
+                    plcStateSummary.Text = "可接受PLC状态: " + FlowPlcStateContext.FormatAcceptedSummary(
+                        FlowPlcStateContext.ParseAcceptedStates(acceptedPlcDraft));
+                }
+            };
+            var plcStateRow = new DockPanel { Margin = new Thickness(0, 10, 0, 4) };
+            DockPanel.SetDock(plcStatePickBtn, Dock.Right);
+            plcStateRow.Children.Add(plcStatePickBtn);
+            plcStateRow.Children.Add(plcStateSummary);
+            fieldsPanel.Children.Add(new Separator { Margin = new Thickness(0, 4, 0, 8) });
+            fieldsPanel.Children.Add(new TextBlock
+            {
+                Text = "PLC 状态门控（通用）",
+                FontWeight = FontWeights.SemiBold,
+                Margin = new Thickness(0, 0, 0, 6)
+            });
+            fieldsPanel.Children.Add(plcStateRow);
+            fieldsPanel.Children.Add(new TextBlock
+            {
+                Text = "空=不限制。运行时当前 PLC 上下文不在所选集合内则拒绝执行本节点。",
+                Foreground = new SolidColorBrush(Color.FromRgb(0x88, 0x88, 0x88)),
+                FontSize = 10,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 4, 0, 0)
+            });
 
             var scroll = new ScrollViewer
             {
@@ -17007,6 +17393,10 @@ namespace CalibOperatorCLI_Example
                         value = FormatPathForFlowParam(value);
                     node.Params[paramDef.Name] = value;
                 }
+                if (string.IsNullOrWhiteSpace(acceptedPlcDraft))
+                    node.Params.Remove(FlowPlcStateContext.AcceptedStatesParamName);
+                else
+                    node.Params[FlowPlcStateContext.AcceptedStatesParamName] = acceptedPlcDraft.Trim();
                 if (string.Equals(node.Def.TypeId, "display", StringComparison.Ordinal))
                     TrySyncDisplayPointPortCount(node);
                 if (NodeUsesDynamicPorts(node))
@@ -18429,6 +18819,7 @@ namespace CalibOperatorCLI_Example
             if (IsStandaloneDebugActive)
                 AppendLog("========== 子流程独立调试模式 ==========");
             AppendLog("========== 开始执行 ==========");
+            RefreshPlcFlowContextFromPlc("run-start");
             if (!string.IsNullOrWhiteSpace(AppRunLog.CurrentLogPath))
                 AppendLog($"运行日志文件: {AppRunLog.CurrentLogPath}");
 
@@ -19131,6 +19522,7 @@ namespace CalibOperatorCLI_Example
             StatusText.Text = "运行中(到此节点)...";
             StatusText.Foreground = new SolidColorBrush(Colors.Orange);
             AppendLog($"========== 执行到此节点: {target.Def.DisplayName} ==========");
+            RefreshPlcFlowContextFromPlc("run-start");
 
             try
             {

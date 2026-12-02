@@ -5609,10 +5609,18 @@ namespace CalibOperatorCLI_Example
                     throw new InvalidOperationException("reduce_domain 失败");
                 try
                 {
-                    domainOut = ToCalibGray(reduced);
+                    // Out：全幅 W×H，mask 外像素必须为 0（与 HALCON domain 无关，直接对原图掩膜）。
+                    domainOut = BuildMaskedFullFrameCalib(sourceImage, maskCalib);
+
                     if (computeMaskCrop)
                     {
-                        maskCrop = TryCropDomainToCalib(reduced, out CalibImage cropped)
+                        HOperatorSet.SmallestRectangle1(
+                            region, out HTuple row1, out HTuple col1, out HTuple row2, out HTuple col2);
+                        int c0 = (int)Math.Round(col1.D);
+                        int r0 = (int)Math.Round(row1.D);
+                        int cw = (int)Math.Round(col2.D - col1.D + 1);
+                        int ch = (int)Math.Round(row2.D - row1.D + 1);
+                        maskCrop = TryCropCalibGrayRect(domainOut, c0, r0, cw, ch, out CalibImage cropped)
                             ? cropped
                             : domainOut;
                     }
@@ -5656,6 +5664,104 @@ namespace CalibOperatorCLI_Example
             catch
             {
                 return false;
+            }
+        }
+
+        /// <summary>原图与 Mask 同尺寸：mask≠0 保留灰度，否则 0（全幅，非 CropDomain）。</summary>
+        private static CalibImage BuildMaskedFullFrameCalib(CalibImage sourceImage, CalibImage maskCalib)
+        {
+            sourceImage.RefreshProperties();
+            maskCalib.RefreshProperties();
+            if (sourceImage.Width != maskCalib.Width || sourceImage.Height != maskCalib.Height)
+                throw new InvalidOperationException(
+                    $"reduce_domain: 原图 {sourceImage.Width}×{sourceImage.Height} 与 Mask {maskCalib.Width}×{maskCalib.Height} 尺寸不一致");
+
+            CalibImage srcGray = ToSingleChannelGray(sourceImage);
+            CalibImage maskGray = maskCalib.Channels == 1 ? maskCalib : ToSingleChannelGray(maskCalib);
+            bool disposeMask = !ReferenceEquals(maskGray, maskCalib);
+            try
+            {
+                return ImageOps.ApplyMask(srcGray, maskGray);
+            }
+            finally
+            {
+                if (!ReferenceEquals(srcGray, sourceImage))
+                    srcGray.Dispose();
+                if (disposeMask)
+                    maskGray.Dispose();
+            }
+        }
+
+        /// <summary>Mask 白像素（&gt;0）占全图像素比例，用于诊断「整幅都有值」是否因 Mask 过大。</summary>
+        public static double EstimateBinaryMaskCoverage(CalibImage maskCalib)
+        {
+            if (maskCalib == null)
+                return 0;
+            CalibImage gm = maskCalib.Channels == 1 ? maskCalib : ToSingleChannelGray(maskCalib);
+            try
+            {
+                var n = gm.GetNativeStruct();
+                int nPix = n.width * n.height;
+                if (nPix <= 0 || n.data == IntPtr.Zero)
+                    return 0;
+                var buf = new byte[nPix];
+                Marshal.Copy(n.data, buf, 0, nPix);
+                int on = 0;
+                for (int i = 0; i < nPix; i++)
+                {
+                    if (buf[i] > 0)
+                        on++;
+                }
+
+                return on / (double)nPix;
+            }
+            finally
+            {
+                if (!ReferenceEquals(gm, maskCalib))
+                    gm.Dispose();
+            }
+        }
+
+        /// <summary>从全幅灰度图按左上角 (col0,row0) 裁切；越界则失败。</summary>
+        private static bool TryCropCalibGrayRect(
+            CalibImage src,
+            int col0,
+            int row0,
+            int cropW,
+            int cropH,
+            out CalibImage cropped)
+        {
+            cropped = null!;
+            if (src == null || cropW <= 0 || cropH <= 0)
+                return false;
+
+            CalibImage gray = ToSingleChannelGray(src);
+            try
+            {
+                var ni = gray.GetNativeStruct();
+                if (col0 < 0 || row0 < 0 || col0 + cropW > ni.width || row0 + cropH > ni.height)
+                    return false;
+
+                int srcStride = ni.width;
+                int dstStride = cropW;
+                var buf = new byte[cropW * cropH];
+                var row = new byte[srcStride];
+                for (int y = 0; y < cropH; y++)
+                {
+                    IntPtr rowPtr = ni.data + (row0 + y) * srcStride + col0;
+                    Marshal.Copy(rowPtr, row, 0, cropW);
+                    Buffer.BlockCopy(row, 0, buf, y * dstStride, cropW);
+                }
+
+                cropped = new CalibImage(cropW, cropH, 1);
+                var nd = cropped.GetNativeStruct();
+                Marshal.Copy(buf, 0, nd.data, buf.Length);
+                return true;
+            }
+            finally
+            {
+                if (!ReferenceEquals(gray, src))
+                    gray.Dispose();
             }
         }
 

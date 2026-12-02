@@ -240,19 +240,19 @@
                 </WrapPanel>
             </Border>
 
-            <!-- 画布（右下角快捷键提示）；裁剪变换溢出，避免露出外层固定底色 -->
-            <Grid Grid.Row="1" ClipToBounds="True" Background="#141820">
-                <Canvas x:Name="FlowCanvas" Background="#141820"
-                        AllowDrop="True"
-                        DragOver="FlowCanvas_DragOver"
-                        Drop="FlowCanvas_Drop"
-                        MouseLeftButtonDown="FlowCanvas_MouseLeftButtonDown"
-                        MouseMove="FlowCanvas_MouseMove"
-                        MouseLeftButtonUp="FlowCanvas_MouseLeftButtonUp"
-                        PreviewMouseRightButtonDown="FlowCanvas_PreviewMouseRightButtonDown"
-                        PreviewMouseMove="FlowCanvas_PreviewMouseMove"
-                        PreviewMouseRightButtonUp="FlowCanvas_PreviewMouseRightButtonUp"
-                        MouseWheel="FlowCanvas_MouseWheel">
+            <!-- 画布（右下角快捷键提示）；平移/缩放事件绑在铺满视口的格子上，避免只在 Canvas 变换后的可见块里生效 -->
+            <Grid x:Name="FlowCanvasHost" Grid.Row="1" ClipToBounds="True" Background="#141820"
+                  AllowDrop="True"
+                  DragOver="FlowCanvas_DragOver"
+                  Drop="FlowCanvas_Drop"
+                  MouseLeftButtonDown="FlowCanvas_MouseLeftButtonDown"
+                  MouseMove="FlowCanvas_MouseMove"
+                  MouseLeftButtonUp="FlowCanvas_MouseLeftButtonUp"
+                  PreviewMouseRightButtonDown="FlowCanvas_PreviewMouseRightButtonDown"
+                  PreviewMouseMove="FlowCanvas_PreviewMouseMove"
+                  PreviewMouseRightButtonUp="FlowCanvas_PreviewMouseRightButtonUp"
+                  MouseWheel="FlowCanvas_MouseWheel">
+                <Canvas x:Name="FlowCanvas" Background="Transparent">
                     <Canvas.Resources>
                         <Style TargetType="Path">
                             <Style.Triggers>
@@ -273,11 +273,29 @@
             <GridSplitter Grid.Row="2" Height="3" Background="{StaticResource Ui.PanelBorder}"
                           HorizontalAlignment="Stretch" VerticalAlignment="Center"/>
 
-            <TextBox x:Name="LogBox" Grid.Row="3"
-                     IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
-                     Background="{StaticResource Ui.StatusBarBg}" Foreground="{StaticResource Ui.LogConsoleFg}" BorderThickness="0"
-                     FontFamily="Consolas" FontSize="11" Padding="8,6"
-                     Text="就绪"/>
+            <Grid Grid.Row="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="LogBox" Grid.Column="0"
+                         IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                         Background="{StaticResource Ui.StatusBarBg}" Foreground="{StaticResource Ui.LogConsoleFg}" BorderThickness="0"
+                         FontFamily="Consolas" FontSize="11" Padding="8,6"
+                         Text="就绪"/>
+                <GridSplitter Grid.Column="1" Width="3" Background="{StaticResource Ui.PanelBorder}"
+                              HorizontalAlignment="Center" VerticalAlignment="Stretch"/>
+                <DockPanel Grid.Column="2" Background="{StaticResource Ui.StatusBarBg}">
+                    <TextBlock DockPanel.Dock="Top" Text="当前 PLC 状态" Margin="8,6,8,0"
+                               Foreground="{StaticResource Ui.SectionTitle}" FontSize="11" FontWeight="SemiBold"/>
+                    <TextBox x:Name="PlcStateBox"
+                             IsReadOnly="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto"
+                             Background="Transparent" Foreground="{StaticResource Ui.LogConsoleFg}" BorderThickness="0"
+                             FontFamily="Consolas" FontSize="13" Padding="8,4"
+                             Text="Disconnected&#x0a;未连接"/>
+                </DockPanel>
+            </Grid>
         </Grid>
     </Grid>
 </UserControl>

@@ -122,8 +122,8 @@
     {
       "Id": "f77fdce0-f816-445b-9946-4e56894c7cef",
       "TypeId": "display",
-      "X": 1840,
-      "Y": 324,
+      "X": 1878,
+      "Y": 337,
       "Params": {
         "enabled": "true",
         "pointPortCount": "2",
@@ -138,8 +138,8 @@
     {
       "Id": "69cabe75-d47b-4616-9caf-5797d424c890",
       "TypeId": "flow_sink",
-      "X": 1626,
-      "Y": 483,
+      "X": 1668,
+      "Y": 526,
       "Params": {
         "acceptNull": "false",
         "enable": "true",
@@ -160,11 +160,11 @@
     {
       "Id": "2794a61b-1ca0-4b72-a0b8-789e559d8204",
       "TypeId": "polyline_uniform_offset",
-      "X": 1585,
-      "Y": 298,
+      "X": 1616,
+      "Y": 278,
       "Params": {
         "interactiveParams": "false",
-        "offsetDistance": "5",
+        "offsetDistance": "-1",
         "closed": "false",
         "halconMode": "regression_normal",
         "dumpDiag": "true",

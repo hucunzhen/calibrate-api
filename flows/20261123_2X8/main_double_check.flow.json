@@ -1,0 +1,509 @@
+{
+  "Nodes": [
+    {
+      "Id": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "TypeId": "composite",
+      "X": 289,
+      "Y": 69,
+      "Params": {
+        "inputPorts": "In",
+        "outputPorts": "Out,Out2,Out3,Out4,Out5,Out6",
+        "innerFlowPath": "halcon_coarse_shape_match.flow.json",
+        "innerFlowJson": "",
+        "bindingsJson": "{}",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "TypeId": "flow_loop",
+      "X": 554,
+      "Y": 73,
+      "Params": {
+        "count": "1",
+        "stepValues": "",
+        "itemPorts": "In,In2,In3,In4,In5,In6",
+        "intervalMs": "0",
+        "roundPick": "true",
+        "roundPickDisplay": "In6",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "6775f59b-913e-4dee-b635-9344aef3d779",
+      "TypeId": "load_calibration_result",
+      "X": 801,
+      "Y": 345,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "TypeId": "img_to_world",
+      "X": 1134,
+      "Y": 126,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "TypeId": "world_traj_offset",
+      "X": 1075,
+      "Y": 503.88,
+      "Params": {
+        "interactiveParams": "false",
+        "offsetByBar": "",
+        "closePolyline": "true",
+        "overrunDist": "15",
+        "tailDist": "3",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f7437525-c8ec-4ac4-8f8c-a48b6f48de0b",
+      "TypeId": "send_plc",
+      "X": 1343.119599241822,
+      "Y": 486.1329449284789,
+      "Params": {
+        "splitByBar": "none",
+        "expectedBatchCount": "0",
+        "barGvarLayout": "overwrite",
+        "usePlcPageGvar": "false",
+        "gvarStartRegister": "D30000",
+        "baseRegister": "",
+        "gvarType": "1",
+        "zDefault": "0",
+        "maxSegmentCount": "1024",
+        "skipCountWrite": "false",
+        "countRegister": "D800",
+        "runDownstreamPerBatch": "true",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "5f068d87-b3f0-484e-84d2-d4ca43f0acf3",
+      "TypeId": "plc_pou_enable",
+      "X": 1284.4020359183673,
+      "Y": 685.9095389387754,
+      "Params": {
+        "enableRegister": "D801L",
+        "enable": "ON",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "d027d67c-e3e6-47d6-a8f3-f390821eddee",
+      "TypeId": "plc_wait_weld_done",
+      "X": 1289.7392,
+      "Y": 818.6406399999997,
+      "Params": {
+        "flagRegister": "",
+        "bit": "0",
+        "timeoutMs": "600000",
+        "pollIntervalMs": "50",
+        "clearAfter": "true",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "bd47e3a9-837b-41df-bc49-a5d2f835a733",
+      "TypeId": "plc_set_weld_done_to_plc",
+      "X": 598,
+      "Y": 584,
+      "Params": {
+        "flagRegister": "",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "633918c2-f4e3-4a65-b2a7-73455d5459ac",
+      "TypeId": "flow_sink",
+      "X": 547,
+      "Y": 422,
+      "Params": {
+        "acceptNull": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "13c817a3-cc9e-4159-b965-8eaf5fd4dd80",
+      "TypeId": "plc_wait_camera_capture",
+      "X": 38,
+      "Y": 228,
+      "Params": {
+        "signalRegister": "",
+        "bit": "0",
+        "timeoutMs": "60000000",
+        "pollIntervalMs": "20",
+        "clearAfter": "true",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "40018ac2-71e7-4e92-b601-14488b65dd60",
+      "TypeId": "camera_snap",
+      "X": 51,
+      "Y": 54,
+      "Params": {
+        "deviceIndex": "0",
+        "targetWidth": "0",
+        "targetHeight": "0",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "77686dab-f233-4cf1-bcfe-2cac39db6166",
+      "TypeId": "plc_connect",
+      "X": 0,
+      "Y": 571,
+      "Params": {
+        "ip": "192.168.6.6",
+        "port": "502",
+        "station": "",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "1eb25dd8-9d6a-4ece-acc4-861b313afea1",
+      "TypeId": "flow_loop",
+      "X": 0,
+      "Y": 400,
+      "Params": {
+        "count": "0",
+        "stepValues": "",
+        "itemPorts": "",
+        "intervalMs": "0",
+        "roundPick": "false",
+        "roundPickDisplay": "",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f191dd3a-24ba-4eae-bce1-5885244ae197",
+      "TypeId": "intrinsics_undistort_image",
+      "X": 241,
+      "Y": 269,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "e3a0a693-a75c-479f-9f75-3e4f90c5d8bb",
+      "TypeId": "chessboard_perspective_warp_image",
+      "X": 281,
+      "Y": 437,
+      "Params": {
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
+      "TypeId": "display",
+      "X": 1589,
+      "Y": 197,
+      "Params": {
+        "enabled": "true",
+        "pointPortCount": "2",
+        "strokeWidth": "0.1",
+        "dotRadius": "0.1",
+        "showPointIndex": "true",
+        "pointLineJoin": "auto",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "79612222-52a4-4d90-8242-4fe2e1076f2b",
+      "TypeId": "flow_sink",
+      "X": 1271,
+      "Y": 63,
+      "Params": {
+        "acceptNull": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "64f84a7a-aa3b-4c6a-a697-4387d2803516",
+      "TypeId": "save_image",
+      "X": 213,
+      "Y": 563,
+      "Params": {
+        "filePath": "flow_output.bmp",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "TypeId": "polyline_uniform_offset",
+      "X": 1069.8573129241015,
+      "Y": 341.19704877092136,
+      "Params": {
+        "interactiveParams": "false",
+        "offsetDistance": "-2",
+        "closed": "false",
+        "halconMode": "regression_normal",
+        "dumpDiag": "true",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "dc200001-0001-4001-8001-000000000001",
+      "TypeId": "composite",
+      "X": 818,
+      "Y": 120,
+      "Params": {
+        "inputPorts": "In,In2,In3,In4,In5",
+        "outputPorts": "Out,Out2",
+        "innerFlowPath": "double_check.flow.json",
+        "innerFlowJson": "",
+        "bindingsJson": "{}",
+        "enable": "true",
+        "disable": "false"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "FromNodeId": "6775f59b-913e-4dee-b635-9344aef3d779",
+      "FromPort": "Transform",
+      "ToNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "ToPort": "Transform"
+    },
+    {
+      "FromNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "FromPort": "World",
+      "ToNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "FromPort": "BarIds",
+      "ToNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "f7437525-c8ec-4ac4-8f8c-a48b6f48de0b",
+      "FromPort": "GvarSent",
+      "ToNodeId": "5f068d87-b3f0-484e-84d2-d4ca43f0acf3",
+      "ToPort": "Enable"
+    },
+    {
+      "FromNodeId": "5f068d87-b3f0-484e-84d2-d4ca43f0acf3",
+      "FromPort": "Enabled",
+      "ToNodeId": "d027d67c-e3e6-47d6-a8f3-f390821eddee",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "633918c2-f4e3-4a65-b2a7-73455d5459ac",
+      "FromPort": "Out",
+      "ToNodeId": "bd47e3a9-837b-41df-bc49-a5d2f835a733",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "13c817a3-cc9e-4159-b965-8eaf5fd4dd80",
+      "FromPort": "Out",
+      "ToNodeId": "40018ac2-71e7-4e92-b601-14488b65dd60",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "77686dab-f233-4cf1-bcfe-2cac39db6166",
+      "FromPort": "Connected",
+      "ToNodeId": "1eb25dd8-9d6a-4ece-acc4-861b313afea1",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "1eb25dd8-9d6a-4ece-acc4-861b313afea1",
+      "FromPort": "Out",
+      "ToNodeId": "13c817a3-cc9e-4159-b965-8eaf5fd4dd80",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "40018ac2-71e7-4e92-b601-14488b65dd60",
+      "FromPort": "Image",
+      "ToNodeId": "f191dd3a-24ba-4eae-bce1-5885244ae197",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "f191dd3a-24ba-4eae-bce1-5885244ae197",
+      "FromPort": "Out",
+      "ToNodeId": "e3a0a693-a75c-479f-9f75-3e4f90c5d8bb",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "e3a0a693-a75c-479f-9f75-3e4f90c5d8bb",
+      "FromPort": "Out",
+      "ToNodeId": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "79612222-52a4-4d90-8242-4fe2e1076f2b",
+      "FromPort": "PointsList",
+      "ToNodeId": "2933e235-0d1d-4fa6-8a3e-59daadb1e292",
+      "ToPort": "PointsList"
+    },
+    {
+      "FromNodeId": "40018ac2-71e7-4e92-b601-14488b65dd60",
+      "FromPort": "Image",
+      "ToNodeId": "64f84a7a-aa3b-4c6a-a697-4387d2803516",
+      "ToPort": "Image"
+    },
+    {
+      "FromNodeId": "e3a0a693-a75c-479f-9f75-3e4f90c5d8bb",
+      "FromPort": "Out",
+      "ToNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "Index",
+      "ToNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "ToPort": "Index"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "Out",
+      "ToNodeId": "633918c2-f4e3-4a65-b2a7-73455d5459ac",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "Out",
+      "ToNodeId": "6775f59b-913e-4dee-b635-9344aef3d779",
+      "ToPort": "After"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "InList"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out2",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In2List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out3",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In3List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out4",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In4List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out5",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In5List"
+    },
+    {
+      "FromNodeId": "925e8678-f199-43cc-ab65-a59b8999ae65",
+      "FromPort": "Out6",
+      "ToNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "ToPort": "In6List"
+    },
+    {
+      "FromNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "FromPort": "Out",
+      "ToNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "178159a3-4b40-4792-850b-bc1f1c36cb47",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "FromPort": "Out",
+      "ToNodeId": "f7437525-c8ec-4ac4-8f8c-a48b6f48de0b",
+      "ToPort": "Points"
+    },
+    {
+      "FromNodeId": "b8f3d0a1-6c24-4e7b-9a11-2f0e8c4d7b91",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "f7437525-c8ec-4ac4-8f8c-a48b6f48de0b",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In2",
+      "ToNodeId": "dc200001-0001-4001-8001-000000000001",
+      "ToPort": "In2"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In3",
+      "ToNodeId": "dc200001-0001-4001-8001-000000000001",
+      "ToPort": "In3"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In4",
+      "ToNodeId": "dc200001-0001-4001-8001-000000000001",
+      "ToPort": "In4"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In5",
+      "ToNodeId": "dc200001-0001-4001-8001-000000000001",
+      "ToPort": "In5"
+    },
+    {
+      "FromNodeId": "dc200001-0001-4001-8001-000000000001",
+      "FromPort": "Out",
+      "ToNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "ToPort": "Pixel"
+    },
+    {
+      "FromNodeId": "dc200001-0001-4001-8001-000000000001",
+      "FromPort": "Out2",
+      "ToNodeId": "cdccc632-49e3-4150-afee-a5901375acc9",
+      "ToPort": "BarIds"
+    },
+    {
+      "FromNodeId": "dc200001-0001-4001-8001-000000000001",
+      "FromPort": "Out",
+      "ToNodeId": "79612222-52a4-4d90-8242-4fe2e1076f2b",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "4d88556e-de17-4b6e-9570-a58bd6a9dac2",
+      "FromPort": "In",
+      "ToNodeId": "dc200001-0001-4001-8001-000000000001",
+      "ToPort": "In"
+    }
+  ],
+  "Meta": {
+    "latticeGridRows": "8",
+    "latticeGridCols": "2",
+    "latticeOriginCorner": "top_left",
+    "note": "\u7C97\u2192loop\u2192\u7CBE\u2192double_check\u2192\u6807\u5B9A\u4E0B\u53D1\uFF1B\u6838\u5BF9\u8F68\u8FF9\u8FDB img_to_world/send\u3002"
+  }
+}

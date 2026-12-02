@@ -87,6 +87,24 @@ namespace FlowSmokeTests
                     Console.WriteLine("=== ShapePageLoadCorrectTimingSmokeTest ===");
                     return ShapePageLoadCorrectTimingSmokeTest.Run(root);
                 }
+
+                if (args[i] == "--round-pick-empty-flush")
+                {
+                    Console.WriteLine("=== RoundPickEmptyFlushSmokeTest ===");
+                    return RoundPickEmptyFlushSmokeTest.Run(root);
+                }
+
+                if (args[i] == "--plc-state-context")
+                {
+                    Console.WriteLine("=== FlowPlcStateContextSmokeTest ===");
+                    return FlowPlcStateContextSmokeTest.Run();
+                }
+
+                if (args[i] == "--plc-bulk-write")
+                {
+                    Console.WriteLine("=== FlowPlcBulkWriteSmokeTest ===");
+                    return FlowPlcBulkWriteSmokeTest.Run();
+                }
             }
 
             Console.WriteLine("=== FlowCalibrationSmokeTest ===");

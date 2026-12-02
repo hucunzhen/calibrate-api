@@ -1,0 +1,266 @@
+{
+  "Nodes": [
+    {
+      "Id": "f3000001-0001-4001-8001-000000000001",
+      "TypeId": "halcon_coarse_shape_match",
+      "X": 313,
+      "Y": 29,
+      "Params": {
+        "angleStart": "-1",
+        "angleExtent": "2",
+        "minScore": "0.2",
+        "numMatches": "1",
+        "maxOverlap": "0.1",
+        "subPixel": "least_squares ",
+        "numLevels": "0",
+        "greediness": "0.01",
+        "allowRetry": "false",
+        "coarseScaleMin": "0.990",
+        "coarseScaleMax": "0.9905",
+        "endScoreWeight": "0",
+        "endArcFraction": "0.7",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000002",
+      "TypeId": "halcon_load_shape_model",
+      "X": 40,
+      "Y": 40,
+      "Params": {
+        "filePath": "models\\shape_model_coarse.shm",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000003",
+      "TypeId": "halcon_fine_scaled_shape_match",
+      "X": 560,
+      "Y": 40,
+      "Params": {
+        "skipMatch": "true",
+        "fineAngleStart": "-1",
+        "fineAngleExtent": "2",
+        "fineAngleMargin": "1",
+        "fineMinScore": "0.2",
+        "fineNumLevels": "0",
+        "fineGreediness": "0.1",
+        "fineScaleMin": "0.99",
+        "fineScaleMax": "1.01",
+        "shapeContourMode": "all",
+        "roiMarginPx": "12",
+        "maxRoiHalfPx": "120",
+        "fineEndScoreWeight": "0.8",
+        "fineEndArcFraction": "0.12",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000004",
+      "TypeId": "halcon_load_shape_model",
+      "X": 305,
+      "Y": 282,
+      "Params": {
+        "filePath": "models\\shape_model_fine.shm",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000005",
+      "TypeId": "halcon_xld_sample_points",
+      "X": 684,
+      "Y": 268,
+      "Params": {
+        "spacing": "4",
+        "maxBars": "0",
+        "contourOrder": "list",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000006",
+      "TypeId": "polyline_simplify_dp",
+      "X": 930,
+      "Y": 247,
+      "Params": {
+        "epsilon": "0.1",
+        "closed": "false",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000010",
+      "TypeId": "composite_bind_in",
+      "X": 16,
+      "Y": 130,
+      "Params": {
+        "externalPort": "In",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000011",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 200,
+      "Params": {
+        "externalPort": "In2",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000012",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 260,
+      "Params": {
+        "externalPort": "In3",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000013",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 320,
+      "Params": {
+        "externalPort": "In4",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000014",
+      "TypeId": "composite_bind_in",
+      "X": 0,
+      "Y": 380,
+      "Params": {
+        "externalPort": "In5",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000020",
+      "TypeId": "composite_bind_out",
+      "X": 1200,
+      "Y": 200,
+      "Params": {
+        "externalPort": "Out",
+        "enable": "true",
+        "disable": "false"
+      }
+    },
+    {
+      "Id": "f3000001-0001-4001-8001-000000000021",
+      "TypeId": "composite_bind_out",
+      "X": 1200,
+      "Y": 320,
+      "Params": {
+        "externalPort": "Out2",
+        "enable": "true",
+        "disable": "false"
+      }
+    }
+  ],
+  "Connections": [
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000010",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000001",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000010",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000003",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000002",
+      "FromPort": "ModelId",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000001",
+      "ToPort": "ModelId"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000013",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000001",
+      "ToPort": "CoarseAngle"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000011",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000003",
+      "ToPort": "CoarseRow"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000012",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000003",
+      "ToPort": "CoarseColumn"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000013",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000003",
+      "ToPort": "CoarseAngle"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000014",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000003",
+      "ToPort": "CoarseScale"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000004",
+      "FromPort": "ModelId",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000003",
+      "ToPort": "ModelId"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000003",
+      "FromPort": "ShapeXld",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000005",
+      "ToPort": "Xld"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000006",
+      "FromPort": "Out",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000020",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000006",
+      "FromPort": "OutBarIds",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000021",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000005",
+      "FromPort": "Points",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000006",
+      "ToPort": "In"
+    },
+    {
+      "FromNodeId": "f3000001-0001-4001-8001-000000000005",
+      "FromPort": "BarIds",
+      "ToNodeId": "f3000001-0001-4001-8001-000000000006",
+      "ToPort": "BarIds"
+    }
+  ],
+  "Meta": {
+    "note": "Mask\u57DF\u5185\uFF1A\u7C97\u5B9A\u4F4D(1\u4E2A) \u2192 \u7CBE\u5339\u914D Find \u2192 \u8F68\u8FF9\u70B9\u3002",
+    "latticeGridRows": "8",
+    "latticeGridCols": "2"
+  }
+}
